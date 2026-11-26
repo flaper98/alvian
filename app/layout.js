@@ -1,4 +1,4 @@
-import { Playfair_Display, Inter } from 'next/font/google';
+import { Playfair_Display, Inter, Poppins } from 'next/font/google';
 import { jsonLdHtml } from '@/lib/seo';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { WHATSAPP_NUMBER } from '@/lib/whatsapp';
@@ -13,6 +13,7 @@ import './store.css';
 import './storefront.css';
 import './theme.css';
 import './hero-spotlight.css';
+import './home.css';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://alvianfragancias.com';
 
@@ -25,11 +26,19 @@ const display = Playfair_Display({
   display: 'swap',
 });
 
-// Inter: todo el texto de la tienda y del panel de administración.
+// Inter: el texto del panel de administración.
 const body = Inter({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-body',
+  display: 'swap',
+});
+
+// Poppins: el texto de la tienda (ver home.css → --sf-sans).
+const storeFont = Poppins({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-poppins',
   display: 'swap',
 });
 
@@ -103,7 +112,7 @@ const businessJsonLd = {
 export default async function RootLayout({ children }) {
   const config = await getStoreConfig();
   return (
-    <html lang="es" className={`${display.variable} ${body.variable}`}>
+    <html lang="es" className={`${display.variable} ${body.variable} ${storeFont.variable}`}>
       <head>
         <GoogleTagManagerHead />
       </head>

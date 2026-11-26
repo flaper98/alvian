@@ -1,67 +1,66 @@
 import Link from 'next/link';
-import { buildWhatsAppLink } from '@/lib/whatsapp';
 import { formatMoney } from '@/lib/store-config';
+import { perfumeBrand } from '@/lib/brands';
 import AddToCartButton from './_store/AddToCartButton';
 import HoverVideo from './_store/HoverVideo';
 import ProductImage from './_store/ProductImage';
 import { toCartProduct, discountPercent, categoryLabel, referencePrice } from './_store/product';
-import WhatsAppIcon from './WhatsAppIcon';
 
 const NEW_DAYS = 30;
 
+/**
+ * Tarjeta de producto de la tienda: foto cuadrada con fondo tenue, etiquetas
+ * (Top ventas = destacado, % frente al precio regular, Nuevo), género, nombre,
+ * marca, precio online + precio regular y botón «Agregar» que pasa a «Agregado».
+ */
 export default function PerfumeCard({ perfume, preload = false }) {
   const product = toCartProduct(perfume);
   const href = `/perfume/${product.slug}`;
-  const message = `Hola, vengo desde su página web. ¿Me puede dar más información del perfume "${perfume.name}", por favor?`;
   const off = discountPercent(perfume);
-  // En la boutique: precio online + «Precio regular» (tienda física). Si no, la oferta de siempre.
+  // Precio online + «Precio regular» (el de la boutique; ver lib/regular-price.mjs).
   const ref = referencePrice(perfume);
+  const brand = perfumeBrand(perfume);
   const isNew =
     perfume.created_at &&
     Date.now() - new Date(perfume.created_at).getTime() < NEW_DAYS * 24 * 60 * 60 * 1000;
   const label = categoryLabel(perfume.category);
 
   return (
-    <article className="sf-card" data-hover-video={perfume.video_url ? '' : undefined}>
-      <Link href={href} className="sf-card-media" aria-label={perfume.name}>
-        <span className="sf-card-badges">
-          {off ? <span className="sf-badge sf-badge-sale">-{off}%</span> : null}
-          {isNew ? <span className="sf-badge">Nuevo</span> : null}
+    <article className="pc-card" data-hover-video={perfume.video_url ? '' : undefined}>
+      {/* La foto lleva al mismo lugar que el nombre: se salta con el teclado. */}
+      <Link href={href} className="pc-media" tabIndex={-1} aria-hidden="true">
+        <span className="pc-badges">
+          {perfume.featured ? <span className="pc-badge pc-badge-top">Top ventas</span> : null}
+          {off ? <span className="pc-badge pc-badge-off">-{off}%</span> : null}
+          {isNew ? <span className="pc-badge pc-badge-new">Nuevo</span> : null}
         </span>
-        <ProductImage
-          src={perfume.image_url}
-          alt={`Perfume ${perfume.name} - Alvian Perfumes Pucallpa`}
-          sizes="(max-width: 640px) 50vw, (max-width: 1100px) 33vw, 290px"
-          className="sf-card-img"
-          preload={preload}
-        />
+        <span className="pc-photo">
+          <ProductImage
+            src={perfume.image_url}
+            alt={`Perfume ${perfume.name}`}
+            sizes="(max-width: 760px) 45vw, 260px"
+            className="pc-img"
+            preload={preload}
+          />
+        </span>
         {perfume.video_url ? <HoverVideo src={perfume.video_url} className="sf-card-video" /> : null}
       </Link>
-      <div className="sf-card-body">
-        {label ? <p className="sf-card-cat">{label}</p> : null}
-        <h3 className="sf-card-title">
+      <div className="pc-body">
+        {label ? <span className="pc-gender">{label}</span> : null}
+        <h3 className="pc-name">
           <Link href={href}>{perfume.name}</Link>
         </h3>
-        {perfume.notes ? <p className="sf-card-notes">{perfume.notes}</p> : null}
-        <p className="sf-card-price">
+        {brand ? <span className="pc-brand">{brand}</span> : null}
+        <div className="pc-price">
           <strong>{formatMoney(perfume.price)}</strong>
-          {ref?.kind === 'regular' ? <span className="sf-online">Online</span> : null}
-          {ref?.kind === 'antes' ? <s>{formatMoney(ref.value)}</s> : null}
-        </p>
-        {ref?.kind === 'regular' ? <p className="sf-card-regular">Precio regular {formatMoney(ref.value)}</p> : null}
-        <div className="sf-card-actions">
-          <AddToCartButton product={product} className="sf-btn sf-btn-dark sf-btn-block" label="Agregar" />
-          <a
-            className="sf-icon-btn"
-            href={buildWhatsAppLink(message)}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Consultar ${perfume.name} por WhatsApp`}
-            title="Consultar por WhatsApp"
-          >
-            <WhatsAppIcon width={18} height={18} />
-          </a>
+          {ref ? <span className="sf-online">Online</span> : null}
         </div>
+        {ref ? (
+          <p className="pc-regular">
+            Precio regular <span>{formatMoney(ref.value)}</span>
+          </p>
+        ) : null}
+        <AddToCartButton product={product} className="pc-add" label="Agregar" showAdded openDrawer={false} />
       </div>
     </article>
   );

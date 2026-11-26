@@ -35,20 +35,11 @@ function PriceBlock({ slide }) {
     <>
       <div className="hs-price-row hs-rise" style={{ animationDelay: '0.5s' }}>
         <span className="hs-price">{formatMoney(price)}</span>
-        {ref?.kind === 'antes' ? (
-          <>
-            <s className="hs-old">
-              <span className="sr-only">Antes </span>
-              {formatMoney(ref.value)}
-            </s>
-            <span className="hs-save">-{ref.off}%</span>
-          </>
-        ) : null}
-        {ref?.kind === 'regular' ? <span className="hs-save">Precio online</span> : null}
+        {ref ? <span className="hs-save">Precio online</span> : null}
       </div>
-      {ref?.kind === 'regular' ? (
+      {ref ? (
         <p className="hs-regular hs-rise" style={{ animationDelay: '0.55s' }}>
-          Precio regular en tienda física: {formatMoney(ref.value)}
+          Precio regular {formatMoney(ref.value)} · Ahorras {formatMoney(ref.value - price)}
         </p>
       ) : null}
     </>

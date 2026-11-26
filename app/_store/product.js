@@ -1,4 +1,5 @@
 import { slugify } from '@/lib/slug';
+import { regularPrice } from '@/lib/regular-price.mjs';
 
 // La tienda vende todo como disponible, aunque el stock real sea 0: si falta,
 // se compra al proveedor después del pedido. El stock real solo se usa en el
@@ -18,16 +19,14 @@ export function toCartProduct(perfume) {
 }
 
 /**
- * Precio con el que se compara el precio online: el de la boutique (tienda
- * física, «Precio regular») si el perfume está ahí; si no, el «antes» de una
- * oferta. null si no hay ninguno mayor que el precio de la web.
+ * Precio con el que se compara el precio online: el «Precio regular» (el de la
+ * boutique si el perfume está ahí; si no, online + 25%). Ver lib/regular-price.mjs.
+ * null si no es mayor que el precio de la web.
  */
 export function referencePrice(perfume) {
   const price = Number(perfume.price);
-  const boutique = Number(perfume.boutique_price);
-  if (boutique > price) return { kind: 'regular', value: boutique };
-  const compare = Number(perfume.compare_price);
-  if (compare > price) return { kind: 'antes', value: compare };
+  const regular = regularPrice(perfume);
+  if (regular > price) return { kind: 'regular', value: regular };
   return null;
 }
 

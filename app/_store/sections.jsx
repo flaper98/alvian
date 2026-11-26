@@ -373,3 +373,72 @@ export function FaqSection({ faqs, title = 'Preguntas frecuentes' }) {
     </section>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Portada compacta: «Por qué Alvian» en una fila y «Cómo comprar»     */
+/* ------------------------------------------------------------------ */
+
+const WHY_ROW = [
+  { icon: IconShield, title: 'Originales y sellados', text: 'Lattafa, Armaf, Rasasi y Afnan 100% originales' },
+  { icon: IconClock, title: 'Larga duración', text: 'Fragancias intensas y de gran fijación' },
+  { icon: IconTruck, title: 'Entrega el mismo día o al siguiente', text: 'En Pucallpa, y envíos a todo el Perú' },
+  { icon: IconChat, title: 'Asesoría gratis', text: 'Te ayudamos a elegir por WhatsApp' },
+];
+
+/** «Por qué Alvian»: 4 beneficios en una sola fila, fondo crema. */
+export function WhyAlvianRow() {
+  return (
+    <section className="hm-section hm-why" aria-labelledby="hm-why-title">
+      <div className="hm-wrap">
+        <h2 id="hm-why-title" className="hm-h2">
+          Por qué Alvian
+        </h2>
+        <ul className="hm-why-list">
+          {WHY_ROW.map(({ icon: Icon, title, text }) => (
+            <li key={title}>
+              <span className="hm-why-ic" aria-hidden="true">
+                <Icon size={20} />
+              </span>
+              <span className="hm-why-text">
+                <strong>{title}</strong>
+                <span>{text}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+const STEPS_ROW = [
+  { title: 'Elige tu perfume', text: 'Agrégalo al carrito o consúltanos por WhatsApp.' },
+  { title: 'Paga con Yape o Plin', text: 'O contra entrega en Pucallpa.' },
+  { title: 'Recíbelo', text: 'En Pucallpa el mismo día o al siguiente; en provincia, de 2 a 5 días hábiles.' },
+];
+
+/** «Cómo comprar»: 3 pasos en tarjetas horizontales. */
+export function HowToBuySteps() {
+  return (
+    <section className="hm-section" id="como-comprar" aria-labelledby="hm-how-title">
+      <div className="hm-wrap">
+        <h2 id="hm-how-title" className="hm-h2">
+          Cómo comprar
+        </h2>
+        <ol className="hm-steps">
+          {STEPS_ROW.map(({ title, text }, i) => (
+            <li key={title}>
+              <span className="hm-step-num" aria-hidden="true">
+                {i + 1}
+              </span>
+              <span className="hm-step-text">
+                <strong>{title}</strong>
+                <span>{text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}

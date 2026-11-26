@@ -1,56 +1,23 @@
 import Link from 'next/link';
 import { listPerfumes, listHeroBanners } from '@/lib/db';
-import { getStoreConfig, listPublicFaqs, listTestimonials } from '@/lib/store-db';
+import { getStoreConfig, listPublicFaqs } from '@/lib/store-db';
 import { buildWhatsAppLink } from '@/lib/whatsapp';
 import { slugify } from '@/lib/slug';
 import { perfumeBrand } from '@/lib/brands';
 import { isInStore, jsonLdHtml, offerShippingAndReturns } from '@/lib/seo';
 import { buildHeroSlides, HERO_AUTOPLAY_SECONDS } from '@/lib/hero-slides.mjs';
+import { brandList } from '@/lib/catalog-filter.mjs';
 import BrandMarquee from './BrandMarquee';
 import HeroCarousel from './HeroCarousel';
 import HeroSpotlight from './HeroSpotlight';
 import { referencePrice } from './_store/product';
-import PerfumeCard from './PerfumeCard';
 import PerfumeCatalog from './PerfumeCatalog';
 import SiteFooter from './SiteFooter';
 import WhatsAppFloatingButton from './WhatsAppFloatingButton';
 import WhatsAppIcon from './WhatsAppIcon';
 import SiteHeader from './_store/SiteHeader';
-import CategoryCards from './_store/CategoryCards';
-import Reels from './_store/Reels';
 import { IconArrow } from './_store/icons';
-import {
-  TrustBadges,
-  TrustBar,
-  SectionHead,
-  Statement,
-  WhyAlvian,
-  HowToBuy,
-  Testimonials,
-  GiftSection,
-  FaqSection,
-} from './_store/sections';
-
-const CATEGORY_CARDS = [
-  {
-    value: 'hombre',
-    title: 'Para él',
-    eyebrow: 'Intensos · Elegantes',
-    text: 'Amaderados, especiados y frescos que se notan desde lejos.',
-  },
-  {
-    value: 'mujer',
-    title: 'Para ella',
-    eyebrow: 'Dulces · Florales',
-    text: 'Frutales y gourmand que dejan huella por donde pasas.',
-  },
-  {
-    value: 'unisex',
-    title: 'Unisex',
-    eyebrow: 'Para compartir',
-    text: 'Orientales y cálidos, perfectos para cualquier ocasión.',
-  },
-];
+import { TrustBadges, WhyAlvianRow, HowToBuySteps, FaqSection } from './_store/sections';
 
 // La portada se sirve desde caché y se regenera como máximo cada hora (o al
 // instante cuando el admin cambia algo, vía revalidatePath). Así carga rápido
@@ -73,11 +40,10 @@ async function safe(promise, fallback) {
 }
 
 export default async function HomePage() {
-  const [allPerfumes, heroBanners, faqs, reviews, storeConfig] = await Promise.all([
+  const [allPerfumes, heroBanners, faqs, storeConfig] = await Promise.all([
     safe(listPerfumes(), []),
     safe(listHeroBanners({ onlyActive: true }), []),
     listPublicFaqs(),
-    listTestimonials({ onlyActive: true }),
     safe(getStoreConfig(), null),
   ]);
 
@@ -101,28 +67,21 @@ export default async function HomePage() {
     refOf: referencePrice,
   });
 
-  // Todo se vende como disponible: los destacados se muestran aunque no haya stock.
-  const inStock = perfumes.filter((p) => p.stock > 0);
-  const featured = perfumes.filter((p) => p.featured).slice(0, 4);
-
-  // Tarjetas de categoría: usan la foto de un destacado (o del primero con
-  // stock) de esa categoría. Una categoría sin perfumes no se muestra.
-  const categories = CATEGORY_CARDS.map((cat) => {
-    const list = perfumes.filter((p) => p.category === cat.value);
-    const cover =
-      list.find((p) => p.featured && p.stock > 0) || list.find((p) => p.stock > 0) || list[0];
-    return { ...cat, count: list.length, image: cover?.image_url || null };
-  }).filter((cat) => cat.count > 0);
-
-  // Perfumes con video: el primero va en "Por qué Alvian"; el resto, en la
-  // tira de videos. Se priorizan los que tienen stock.
-  const withVideo = [...perfumes]
-    .filter((p) => p.video_url)
-    .sort((a, b) => Number(b.stock > 0) - Number(a.stock > 0))
-    .map((p) => ({ ...p, slug: slugify(p.name) }));
-  const spotlight = withVideo[0] || (featured[0] && { ...featured[0], slug: slugify(featured[0].name) });
-  const reels = withVideo.slice(1, 7);
-  const giftPick = featured[1] || featured[0] || inStock[0] || null;
+  // Catálogo: solo lo que la tarjeta y los filtros necesitan, con la marca ya
+  // resuelta. «Top ventas» = los destacados (antes «Los más pedidos»).
+  const catalog = perfumes.map((p) => ({
+    id: p.id,
+    name: p.name,
+    brand: perfumeBrand(p),
+    category: p.category,
+    price: p.price,
+    boutique_price: p.boutique_price,
+    image_url: p.image_url,
+    video_url: p.video_url,
+    featured: p.featured,
+    created_at: p.created_at,
+  }));
+  const brands = brandList(catalog);
   const fromPrice = perfumes.length
     ? Math.min(...perfumes.map((p) => Number(p.price)))
     : null;
@@ -216,61 +175,26 @@ export default async function HomePage() {
         )}
       </header>
 
-      <TrustBar />
-
-      {categories.length > 1 ? (
-        <section className="sf-section" aria-labelledby="cats-title">
-          <div className="sf-wrap">
-            <SectionHead
-              eyebrow="Encuentra tu aroma"
-              title={<span id="cats-title">Perfumes árabes para cada estilo</span>}
-              text="Fragancias intensas, elegantes y de larga duración. Empieza por lo que te gusta."
-            />
-            <CategoryCards categories={categories} />
-          </div>
-        </section>
-      ) : null}
-
-      {featured.length > 0 ? (
-        <section className="sf-section sf-section-tight">
-          <div className="sf-wrap">
-            <SectionHead eyebrow="Favoritos de nuestros clientes" title="Los más pedidos" align="split">
-              <Link href="/#catalogo" className="sf-link-arrow">
-                Ver todo <IconArrow size={16} />
-              </Link>
-            </SectionHead>
-            <div className="sf-grid sf-grid-featured">
-              {featured.map((perfume, i) => (
-                <PerfumeCard key={perfume.id} perfume={perfume} preload={i < 2} />
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
-
+      {/* Franja animada de marcas (se queda por pedido de Flavio). */}
       <BrandMarquee />
 
-      <main className="sf-section sf-catalog" id="catalogo">
-        <div className="sf-wrap">
-          <SectionHead
-            eyebrow="Nuestra colección"
-            title="Colección de alta perfumería"
-            text="Entrega gratis en Pucallpa y envíos a todo el Perú."
-          />
-          {perfumes.length === 0 ? (
-            <p className="sf-empty">Muy pronto nuevos perfumes. ¡Vuelve pronto!</p>
+      <main className="hm-section hm-catalog" id="catalogo" aria-labelledby="catalogo-titulo">
+        <div className="hm-wrap">
+          {catalog.length === 0 ? (
+            <>
+              <h2 id="catalogo-titulo" className="hm-h2 hm-h2-lg">
+                Nuestros perfumes
+              </h2>
+              <p className="sf-empty">Muy pronto nuevos perfumes. ¡Vuelve pronto!</p>
+            </>
           ) : (
-            <PerfumeCatalog perfumes={perfumes} />
+            <PerfumeCatalog perfumes={catalog} brands={brands} titleId="catalogo-titulo" />
           )}
         </div>
       </main>
 
-      <Statement />
-      <WhyAlvian perfume={spotlight} />
-      <Reels perfumes={reels} />
-      <HowToBuy />
-      <Testimonials reviews={reviews} />
-      <GiftSection perfume={giftPick} />
+      <WhyAlvianRow />
+      <HowToBuySteps />
       <FaqSection faqs={faqs} />
 
       <SiteFooter />

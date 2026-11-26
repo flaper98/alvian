@@ -95,7 +95,7 @@ export default async function PerfumePage({ params }) {
   const isNew =
     perfume.created_at &&
     Date.now() - new Date(perfume.created_at).getTime() < 30 * 24 * 60 * 60 * 1000;
-  // Si está en la boutique: precio online + «Precio regular» de la tienda física.
+  // Precio online + «Precio regular» (el de la boutique; ver lib/regular-price.mjs).
   const ref = referencePrice(perfume);
   const [config, faqs, decantOffers] = await Promise.all([
     getStoreConfig(),
@@ -202,17 +202,11 @@ export default async function PerfumePage({ params }) {
           {perfume.notes ? <p className="product-notes">Notas: {perfume.notes}</p> : null}
           <div className="product-price-row">
             <p className="product-detail-price">{formatMoney(perfume.price)}</p>
-            {ref?.kind === 'regular' ? <span className="product-online">Precio online</span> : null}
-            {ref?.kind === 'antes' ? (
-              <>
-                <s className="product-compare">{formatMoney(ref.value)}</s>
-                <span className="product-off">Ahorras {formatMoney(ref.value - perfume.price)}</span>
-              </>
-            ) : null}
+            {ref ? <span className="product-online">Precio online</span> : null}
           </div>
-          {ref?.kind === 'regular' ? (
+          {ref ? (
             <p className="product-regular">
-              Precio regular en tienda física: {formatMoney(ref.value)}{' '}
+              Precio regular: {formatMoney(ref.value)}{' '}
               <span className="product-off">Ahorras {formatMoney(ref.value - perfume.price)} comprando online</span>
             </p>
           ) : null}

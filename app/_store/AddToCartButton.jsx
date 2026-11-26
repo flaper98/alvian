@@ -1,10 +1,14 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCart } from './CartProvider';
-import { IconBag } from './icons';
+import { cartKey, useCart } from './CartProvider';
+import { IconBag, IconCheck } from './icons';
 
-/** Botón "Agregar al carrito". `product` = { id, name, price, image, slug, stock }. */
+/**
+ * Botón "Agregar al carrito". `product` = { id, name, price, image, slug, stock }.
+ * `showAdded`: si el perfume ya está en el carrito, el botón dice «Agregado ✓»
+ * (y otro clic suma uno más). `openDrawer`: abre el panel del carrito al agregar.
+ */
 export default function AddToCartButton({
   product,
   qty = 1,
@@ -12,21 +16,25 @@ export default function AddToCartButton({
   label = 'Agregar al carrito',
   buyNow = false,
   compact = false,
+  showAdded = false,
+  openDrawer = true,
 }) {
-  const { add } = useCart();
+  const { add, items } = useCart();
   const router = useRouter();
+  const added = showAdded && items.some((item) => cartKey(item) === cartKey(product));
 
   return (
     <button
       type="button"
-      className={className}
+      className={`${className}${added ? ' is-added' : ''}`}
+      aria-label={added ? `${product.name} ya está en tu carrito. Agregar otro` : undefined}
       onClick={() => {
-        add(product, qty, { openDrawer: !buyNow });
+        add(product, qty, { openDrawer: openDrawer && !buyNow });
         if (buyNow) router.push('/checkout');
       }}
     >
-      {compact ? null : <IconBag size={18} />}
-      {label}
+      {compact ? null : added ? <IconCheck size={16} /> : <IconBag size={18} />}
+      {added ? 'Agregado' : label}
     </button>
   );
 }

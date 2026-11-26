@@ -1,0 +1,553 @@
+/* =====================================================================
+   Portada compacta (docs/Home.dc.html): catálogo justo debajo del carrusel,
+   barra de filtros fija, tarjeta de producto nueva y secciones más cortas.
+   Clases: hm-* (secciones y catálogo) y pc-* (tarjeta de producto, que se
+   usa en toda la tienda).
+   ===================================================================== */
+
+/* Poppins para el texto de la tienda (el panel sigue con Inter). */
+:root {
+  --sf-sans: var(--font-poppins), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --hm-green: #0e2b21;
+  --hm-green-btn: #11694a;
+  --hm-yellow: #f2b630;
+  --hm-cream: #faf7f0;
+  --hm-line: #ece6d8;
+  --hm-sub: #4f5a54;
+  --hm-control: #918977;
+  --hm-wrap-pad: clamp(16px, 4vw, 44px);
+}
+
+html body:is(:has(.sf-nav), :has(.ck-top)) :is(input, select, textarea, button) {
+  font-family: inherit;
+}
+
+/* En celular, «Asesoría» se oculta del menú: queda el botón flotante de WhatsApp. */
+@media (max-width: 760px) {
+  html .sf-nav .sf-nav-wa {
+    display: none;
+  }
+}
+
+/* ---------- Secciones ---------- */
+
+.hm-wrap {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding-left: var(--hm-wrap-pad);
+  padding-right: var(--hm-wrap-pad);
+}
+.hm-section {
+  padding-top: 40px;
+  padding-bottom: 48px;
+}
+html body .hm-section .hm-h2 {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--hm-green);
+}
+html body .hm-section .hm-h2-lg {
+  font-size: 34px;
+}
+
+/* ---------- Catálogo ---------- */
+
+.hm-cat-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+.hm-count {
+  margin: 0;
+  font-size: 14px;
+  color: var(--hm-sub);
+}
+
+/* Barra de filtros: queda fija bajo el menú mientras se recorre el catálogo. */
+.hm-filters {
+  position: sticky;
+  top: calc(var(--nav-h, 72px) + 1px);
+  z-index: 20;
+  margin: 0 calc(-1 * var(--hm-wrap-pad));
+  padding: 12px var(--hm-wrap-pad);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--hm-line);
+}
+.hm-chips {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.hm-chips::-webkit-scrollbar {
+  display: none;
+}
+.hm-filters .hm-chip {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--hm-control);
+  background: #fff;
+  color: var(--hm-green);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.hm-filters .hm-chip[aria-pressed='true'] {
+  border-color: var(--hm-green);
+  background: var(--hm-green);
+  color: #fff;
+}
+.hm-filters .hm-chip:focus-visible {
+  outline: 2px solid var(--hm-green);
+  outline-offset: 2px;
+}
+.hm-chips-sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+  background: #ddd5c3;
+}
+.hm-tools {
+  flex: 1 1 380px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.hm-search,
+.hm-sort {
+  height: 44px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--hm-control);
+  border-radius: 999px;
+  background: #fff;
+}
+.hm-search {
+  flex: 1 1 180px;
+  min-width: 0;
+  gap: 8px;
+  padding: 0 14px;
+  color: var(--hm-sub);
+}
+.hm-filters .hm-search input {
+  flex-grow: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  color: var(--hm-green);
+  box-shadow: none;
+}
+.hm-filters .hm-search input::placeholder {
+  color: #6b736d;
+}
+.hm-sort {
+  flex: 0 1 190px;
+  min-width: 150px;
+  gap: 6px;
+  padding: 0 6px 0 14px;
+  font-size: 13px;
+  color: var(--hm-sub);
+}
+.hm-filters .hm-sort select {
+  flex-grow: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--hm-green);
+  cursor: pointer;
+  box-shadow: none;
+}
+.hm-search:focus-within,
+.hm-sort:focus-within {
+  outline: 2px solid var(--hm-green);
+  outline-offset: 2px;
+}
+.hm-filters .hm-search input:focus,
+.hm-filters .hm-sort select:focus {
+  outline: none;
+}
+
+.hm-grid {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+.hm-grid > li {
+  display: flex;
+  min-width: 0;
+}
+.hm-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
+}
+.hm-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 0 28px;
+  border: 1.5px solid var(--hm-green);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--hm-green);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.hm-btn-outline:hover {
+  background: var(--hm-green);
+  color: #fff;
+}
+.hm-empty {
+  margin-top: 20px;
+  padding: 40px 20px;
+  border: 1px dashed #c9c0ad;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.hm-empty p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--hm-sub);
+}
+.hm-empty .hm-empty-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--hm-green);
+}
+
+/* ---------- Tarjeta de producto ---------- */
+
+.pc-card {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--hm-line);
+  border-radius: 16px;
+  background: #fff;
+  overflow: hidden;
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+.pc-card:hover {
+  box-shadow: 0 10px 28px rgba(14, 43, 33, 0.1);
+  transform: translateY(-2px);
+}
+.pc-media {
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: #f6f3ec;
+}
+/* La foto del catálogo (fondo blanco) se funde con el fondo tenue. */
+.pc-photo {
+  position: absolute;
+  inset: 8%;
+}
+.pc-card .pc-img {
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+.pc-card.is-playing .sf-card-video {
+  opacity: 1;
+}
+.pc-badges {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.pc-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #fff;
+}
+.pc-badge-top {
+  background: var(--hm-green);
+}
+.pc-badge-off {
+  background: #a3262a;
+}
+.pc-badge-new {
+  background: var(--hm-yellow);
+  color: #1f1a10;
+}
+.pc-body {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px 16px;
+}
+.pc-gender {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--hm-green-btn);
+}
+html body .pc-card .pc-name {
+  margin: 0;
+  font-family: var(--sf-sans);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--hm-green);
+}
+.pc-name a {
+  color: inherit;
+  text-decoration: none;
+}
+.pc-name a:hover {
+  text-decoration: underline;
+}
+.pc-brand {
+  font-size: 13px;
+  color: var(--hm-sub);
+}
+.pc-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+}
+.pc-price strong {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--hm-green);
+}
+.pc-card .pc-regular {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hm-sub);
+}
+.pc-regular span {
+  white-space: nowrap;
+}
+.pc-body > :nth-last-child(2) {
+  margin-bottom: 10px;
+}
+.pc-card .pc-add {
+  margin-top: auto;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--hm-green);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.25s ease;
+}
+.pc-card .pc-add:hover {
+  background: #163d30;
+}
+.pc-card .pc-add.is-added {
+  background: var(--hm-green-btn);
+}
+.pc-card .pc-add:focus-visible {
+  outline: 2px solid var(--hm-green);
+  outline-offset: 2px;
+}
+
+/* ---------- «Por qué Alvian» y «Cómo comprar» ---------- */
+
+.hm-why {
+  background: var(--hm-cream);
+  border-top: 1px solid var(--hm-line);
+  border-bottom: 1px solid var(--hm-line);
+}
+.hm-why .hm-wrap,
+#como-comprar .hm-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.hm-why-list,
+.hm-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px 24px;
+}
+.hm-why-list {
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}
+.hm-why-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.hm-why-ic {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #e6efe9;
+  color: var(--hm-green-btn);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.hm-why-text,
+.hm-step-text {
+  display: flex;
+  flex-direction: column;
+  color: var(--hm-green);
+}
+.hm-why-text strong,
+.hm-step-text strong {
+  font-weight: 600;
+}
+.hm-why-text span,
+.hm-step-text span {
+  font-size: 14px;
+  color: var(--hm-sub);
+}
+.hm-steps {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+.hm-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--hm-line);
+  border-radius: 14px;
+  background: #fff;
+}
+.hm-step-num {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--hm-green);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ---------- Pantallas medianas y celular ---------- */
+
+@media (max-width: 1080px) {
+  .hm-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .hm-section {
+    padding-top: 32px;
+    padding-bottom: 32px;
+  }
+  html body .hm-section .hm-h2,
+  html body .hm-section .hm-h2-lg {
+    font-size: 26px;
+  }
+  .hm-tools {
+    flex-basis: 100%;
+    flex-wrap: nowrap;
+  }
+  /* Buscador y orden en una sola fila: la barra fija ocupa menos pantalla. */
+  .hm-search {
+    flex: 1 1 0;
+  }
+  .hm-sort {
+    flex: 0 0 140px;
+    min-width: 0;
+  }
+  .hm-sort-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .pc-card .pc-regular {
+    font-size: 12px;
+  }
+  .hm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .pc-body {
+    padding: 10px 12px 12px;
+  }
+  html body .pc-card .pc-name {
+    font-size: 14px;
+  }
+  .pc-price strong {
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-card,
+  .pc-card:hover {
+    transition: none;
+    transform: none;
+  }
+}

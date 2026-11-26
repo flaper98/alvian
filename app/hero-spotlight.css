@@ -61,7 +61,8 @@
   max-width: 1280px;
   margin: 0 auto;
   box-sizing: border-box;
-  padding: 32px clamp(16px, 4vw, 56px) 28px;
+  /* Versión compacta: el catálogo asoma sin hacer scroll (~540 px de alto). */
+  padding: 24px clamp(16px, 4vw, 56px) 28px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -73,7 +74,7 @@
   flex-wrap: wrap-reverse;
   align-items: center;
   gap: 24px;
-  min-height: 520px;
+  min-height: 400px;
   touch-action: pan-y;
 }
 
@@ -91,7 +92,7 @@
 .hs-giant {
   display: block;
   font-family: var(--font-display), Georgia, serif;
-  font-size: 300px;
+  font-size: 240px;
   line-height: 1;
   font-weight: 700;
   white-space: nowrap;
@@ -122,7 +123,7 @@
 .hs .hs-title {
   margin: 0;
   font-family: var(--font-display), Georgia, serif;
-  font-size: clamp(64px, 7.4vw, 104px);
+  font-size: clamp(58px, 6vw, 84px);
   line-height: 1;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -189,11 +190,6 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.hs-old {
-  font-size: 18px;
-  color: var(--hs-sub);
-  font-variant-numeric: tabular-nums;
-}
 .hs-save {
   padding: 4px 10px;
   border-radius: 999px;
@@ -253,11 +249,11 @@
 
 .hs-stage {
   /* Tamaño de la foto (con su zoom) y altura donde se apoya el perfume. */
-  --hs-photo-size: calc(340px * var(--hs-zoom, 1));
+  --hs-photo-size: calc(260px * var(--hs-zoom, 1));
   position: relative;
   flex: 1 1 440px;
   min-width: 0;
-  height: 520px;
+  height: 400px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -268,8 +264,8 @@
   transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .hs-circle {
-  width: 480px;
-  height: 480px;
+  width: 360px;
+  height: 360px;
   border-radius: 50%;
   background: var(--hs-circle);
   transition: background-color 0.9s ease;
