@@ -5,8 +5,11 @@ import { buildWhatsAppLink } from '@/lib/whatsapp';
 import { slugify } from '@/lib/slug';
 import { perfumeBrand } from '@/lib/brands';
 import { isInStore, jsonLdHtml, offerShippingAndReturns } from '@/lib/seo';
+import { buildHeroSlides, HERO_AUTOPLAY_SECONDS } from '@/lib/hero-slides.mjs';
 import BrandMarquee from './BrandMarquee';
 import HeroCarousel from './HeroCarousel';
+import HeroSpotlight from './HeroSpotlight';
+import { referencePrice } from './_store/product';
 import PerfumeCard from './PerfumeCard';
 import PerfumeCatalog from './PerfumeCatalog';
 import SiteFooter from './SiteFooter';
@@ -89,6 +92,15 @@ export default async function HomePage() {
       return stockDiff || a.name.localeCompare(b.name, 'es');
     });
 
+  // Carrusel de la portada: perfumes elegidos en lib/hero-slides.mjs, con el
+  // precio online y la foto del catálogo. Si ninguno está disponible, se usan
+  // los banners de imagen del panel.
+  const heroSlides = buildHeroSlides(perfumes, {
+    brandOf: perfumeBrand,
+    slugOf: slugify,
+    refOf: referencePrice,
+  });
+
   // Todo se vende como disponible: los destacados se muestran aunque no haya stock.
   const inStock = perfumes.filter((p) => p.stock > 0);
   const featured = perfumes.filter((p) => p.featured).slice(0, 4);
@@ -162,7 +174,12 @@ export default async function HomePage() {
       <SiteHeader />
 
       <header id="inicio" className="sf-hero">
-        {heroBanners.length > 0 ? (
+        {heroSlides.length > 0 ? (
+          <>
+            <h1 className="sr-only">Perfumes árabes originales en Pucallpa - Alvian Perfumes</h1>
+            <HeroSpotlight slides={heroSlides} seconds={HERO_AUTOPLAY_SECONDS} />
+          </>
+        ) : heroBanners.length > 0 ? (
           <>
             {/* Los banners son imágenes: el h1 va oculto a la vista pero legible para Google y lectores de pantalla. */}
             <h1 className="sr-only">Perfumes árabes originales en Pucallpa - Alvian Perfumes</h1>

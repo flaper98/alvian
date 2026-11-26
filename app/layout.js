@@ -12,6 +12,7 @@ import './globals.css';
 import './store.css';
 import './storefront.css';
 import './theme.css';
+import './hero-spotlight.css';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://alvianfragancias.com';
 
