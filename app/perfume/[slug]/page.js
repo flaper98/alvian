@@ -12,7 +12,7 @@ import SiteFooter from '../../SiteFooter';
 import WhatsAppFloatingButton from '../../WhatsAppFloatingButton';
 import SiteHeader from '../../_store/SiteHeader';
 import { HowToBuy, FaqSection } from '../../_store/sections';
-import { toCartProduct, discountPercent } from '../../_store/product';
+import { toCartProduct, referencePrice } from '../../_store/product';
 import { IconTruck, IconLock, IconPlus, IconChat } from '../../_store/icons';
 import ProductGallery from './ProductGallery';
 import ProductPurchasePanel from './ProductPurchasePanel';
@@ -95,7 +95,8 @@ export default async function PerfumePage({ params }) {
   const isNew =
     perfume.created_at &&
     Date.now() - new Date(perfume.created_at).getTime() < 30 * 24 * 60 * 60 * 1000;
-  const off = discountPercent(perfume);
+  // Si está en la boutique: precio online + «Precio regular» de la tienda física.
+  const ref = referencePrice(perfume);
   const [config, faqs, decantOffers] = await Promise.all([
     getStoreConfig(),
     listPublicFaqs(),
@@ -201,13 +202,20 @@ export default async function PerfumePage({ params }) {
           {perfume.notes ? <p className="product-notes">Notas: {perfume.notes}</p> : null}
           <div className="product-price-row">
             <p className="product-detail-price">{formatMoney(perfume.price)}</p>
-            {off ? (
+            {ref?.kind === 'regular' ? <span className="product-online">Precio online</span> : null}
+            {ref?.kind === 'antes' ? (
               <>
-                <s className="product-compare">{formatMoney(perfume.compare_price)}</s>
-                <span className="product-off">Ahorras {formatMoney(perfume.compare_price - perfume.price)}</span>
+                <s className="product-compare">{formatMoney(ref.value)}</s>
+                <span className="product-off">Ahorras {formatMoney(ref.value - perfume.price)}</span>
               </>
             ) : null}
           </div>
+          {ref?.kind === 'regular' ? (
+            <p className="product-regular">
+              Precio regular en tienda física: {formatMoney(ref.value)}{' '}
+              <span className="product-off">Ahorras {formatMoney(ref.value - perfume.price)} comprando online</span>
+            </p>
+          ) : null}
 
           {perfume.description ? (
             <p className="product-detail-description">{perfume.description}</p>

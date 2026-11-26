@@ -17,11 +17,24 @@ export function toCartProduct(perfume) {
   };
 }
 
-export function discountPercent(perfume) {
+/**
+ * Precio con el que se compara el precio online: el de la boutique (tienda
+ * física, «Precio regular») si el perfume está ahí; si no, el «antes» de una
+ * oferta. null si no hay ninguno mayor que el precio de la web.
+ */
+export function referencePrice(perfume) {
   const price = Number(perfume.price);
+  const boutique = Number(perfume.boutique_price);
+  if (boutique > price) return { kind: 'regular', value: boutique };
   const compare = Number(perfume.compare_price);
-  if (!compare || compare <= price) return 0;
-  return Math.round((1 - price / compare) * 100);
+  if (compare > price) return { kind: 'antes', value: compare };
+  return null;
+}
+
+export function discountPercent(perfume) {
+  const ref = referencePrice(perfume);
+  if (!ref) return 0;
+  return Math.round((1 - Number(perfume.price) / ref.value) * 100);
 }
 
 const CATEGORY_LABELS = { hombre: 'Para él', mujer: 'Para ella', unisex: 'Unisex' };

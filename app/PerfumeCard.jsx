@@ -4,7 +4,7 @@ import { formatMoney } from '@/lib/store-config';
 import AddToCartButton from './_store/AddToCartButton';
 import HoverVideo from './_store/HoverVideo';
 import ProductImage from './_store/ProductImage';
-import { toCartProduct, discountPercent, categoryLabel } from './_store/product';
+import { toCartProduct, discountPercent, categoryLabel, referencePrice } from './_store/product';
 import WhatsAppIcon from './WhatsAppIcon';
 
 const NEW_DAYS = 30;
@@ -14,6 +14,8 @@ export default function PerfumeCard({ perfume, preload = false }) {
   const href = `/perfume/${product.slug}`;
   const message = `Hola, vengo desde su página web. ¿Me puede dar más información del perfume "${perfume.name}", por favor?`;
   const off = discountPercent(perfume);
+  // En la boutique: precio online + «Precio regular» (tienda física). Si no, la oferta de siempre.
+  const ref = referencePrice(perfume);
   const isNew =
     perfume.created_at &&
     Date.now() - new Date(perfume.created_at).getTime() < NEW_DAYS * 24 * 60 * 60 * 1000;
@@ -43,8 +45,10 @@ export default function PerfumeCard({ perfume, preload = false }) {
         {perfume.notes ? <p className="sf-card-notes">{perfume.notes}</p> : null}
         <p className="sf-card-price">
           <strong>{formatMoney(perfume.price)}</strong>
-          {off ? <s>{formatMoney(perfume.compare_price)}</s> : null}
+          {ref?.kind === 'regular' ? <span className="sf-online">Online</span> : null}
+          {ref?.kind === 'antes' ? <s>{formatMoney(ref.value)}</s> : null}
         </p>
+        {ref?.kind === 'regular' ? <p className="sf-card-regular">Precio regular {formatMoney(ref.value)}</p> : null}
         <div className="sf-card-actions">
           <AddToCartButton product={product} className="sf-btn sf-btn-dark sf-btn-block" label="Agregar" />
           <a

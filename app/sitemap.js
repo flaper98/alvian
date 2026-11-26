@@ -3,8 +3,10 @@ import { slugify } from '@/lib/slug';
 import { CATEGORY_PAGES, brandsInStore, isInStore } from '@/lib/seo';
 import { GUIDES } from '@/lib/guides';
 
-// Se regenera cada hora para incluir perfumes nuevos.
-export const revalidate = 3600;
+// Se arma en cada pedido: así un perfume nuevo (o renombrado) aparece al
+// instante. Con `revalidate` en Vercel quedaba igual que en el último deploy.
+// Es una sola consulta a la base y Google lo pide pocas veces al día.
+export const dynamic = 'force-dynamic';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://alvianfragancias.com';
 
