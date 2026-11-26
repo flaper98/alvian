@@ -15,7 +15,9 @@ export function orderWhatsAppMessage(order) {
     `*Total: ${formatMoney(order.total)}*`,
     `Pago: ${PAYMENT_METHODS[order.payment_method] || order.payment_method}`,
     `Nombre: ${order.customer_name}`,
-    `Entrega: ${[order.address, order.district, order.department].filter(Boolean).join(', ')}`,
+    `Entrega: ${[order.address, order.district, order.province, order.department].filter(Boolean).join(', ')}`,
+    // Envío a provincia: se recoge en la agencia de Shalom (no hay dirección).
+    ...(!order.address && order.reference ? [`Agencia: ${order.reference}`] : []),
   ].join('\n');
 }
 

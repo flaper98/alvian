@@ -65,15 +65,13 @@ function validate(form, { kind, voucherRequired, method, voucherUrl }) {
     email: emailError(value('email')),
   };
   if (kind === 'provincia') {
-    errors.doc = docError(value('doc'), { required: true });
-    errors.reference = value('reference').length < 3 ? 'Escribe la agencia de Shalom u Olva donde lo recoges.' : null;
     errors.department = DEPARTMENTS.includes(value('department')) ? null : 'Elige tu departamento.';
     errors.province = value('province').length < 3 ? 'Escribe tu provincia.' : null;
     errors.district = value('district').length < 3 ? 'Escribe tu distrito.' : null;
-    errors.address = value('address').length < 5 ? 'Escribe tu dirección completa.' : null;
+    errors.reference = value('reference').length < 3 ? 'Escribe la agencia de Shalom donde lo recoges.' : null;
+    errors.doc = docError(value('doc'), { required: true });
   }
   if (kind === 'pucallpa') {
-    errors.district = value('district') ? null : 'Elige tu distrito.';
     errors.address = value('address').length < 5 ? 'Escribe tu dirección de entrega completa.' : null;
   }
   if (voucherRequired && method !== 'contraentrega' && !voucherUrl) {
@@ -469,30 +467,12 @@ export default function CheckoutForm({ config }) {
 
           {kind === 'pucallpa' ? (
             <div className="ck-fields" key="pucallpa">
+              {/* En Pucallpa solo se pide la dirección; lo demás va fijo. */}
               <input type="hidden" name="department" value="Ucayali" />
               <input type="hidden" name="province" value="Coronel Portillo" />
-              <p className="ck-fixed">
-                <IconCheck size={16} />
-                <span>
-                  Entrega en <strong>Pucallpa</strong> · Ucayali, Coronel Portillo
-                </span>
-              </p>
+              <input type="hidden" name="district" value="Pucallpa" />
               <label className="ck-field">
-                <span className="ck-label">Distrito</span>
-                <select name="district" defaultValue={old.district || ''} {...a11y('district')}>
-                  <option value="" disabled>
-                    Elige tu distrito
-                  </option>
-                  {[...new Set([...PUCALLPA_DISTRICTS, ...(old.district ? [old.district] : [])])].map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-                <FieldError id="err-district" message={errors.district} />
-              </label>
-              <label className="ck-field">
-                <span className="ck-label">Dirección</span>
+                <span className="ck-label">Dirección de entrega</span>
                 <input
                   name="address"
                   minLength={5}
@@ -500,8 +480,11 @@ export default function CheckoutForm({ config }) {
                   autoComplete="street-address"
                   placeholder="Jr./Av., número"
                   defaultValue={old.address}
-                  {...a11y('address')}
+                  {...a11y('address', 'hint-address')}
                 />
+                <span className="ck-hint" id="hint-address">
+                  Entregamos en {PUCALLPA_DISTRICTS.join(', ').replace(/, ([^,]*)$/, ' y $1')}.
+                </span>
                 <FieldError id="err-address" message={errors.address} />
               </label>
               <label className="ck-field">
@@ -520,38 +503,6 @@ export default function CheckoutForm({ config }) {
 
           {kind === 'provincia' ? (
             <div className="ck-fields" key="provincia">
-              <label className="ck-field">
-                <span className="ck-label">DNI o carné de extranjería</span>
-                <input
-                  name="doc"
-                  inputMode="numeric"
-                  pattern={DOC_PATTERN}
-                  title={DOC_HINT}
-                  maxLength={12}
-                  placeholder="8 dígitos"
-                  onInput={(event) => keepDigits(event, 12)}
-                  defaultValue={old.doc}
-                  {...a11y('doc', 'hint-doc')}
-                />
-                <span className="ck-hint" id="hint-doc">
-                  Lo piden Shalom y Olva para entregarte el paquete.
-                </span>
-                <FieldError id="err-doc" message={errors.doc} />
-              </label>
-              <label className="ck-field">
-                <span className="ck-label">Agencia de Shalom u Olva</span>
-                <input
-                  name="reference"
-                  maxLength={250}
-                  placeholder="Ej: Shalom Av. Grau, Lima"
-                  defaultValue={old.reference}
-                  {...a11y('reference', 'hint-agency')}
-                />
-                <span className="ck-hint" id="hint-agency">
-                  La agencia más cercana donde recoges tu pedido.
-                </span>
-                <FieldError id="err-reference" message={errors.reference} />
-              </label>
               <div className="ck-row">
                 <label className="ck-field">
                   <span className="ck-label">Departamento</span>
@@ -583,17 +534,38 @@ export default function CheckoutForm({ config }) {
                 <input name="district" maxLength={80} defaultValue={old.district} {...a11y('district')} />
                 <FieldError id="err-district" message={errors.district} />
               </label>
+              {/* Se recoge en la agencia: no hace falta la dirección de la casa. */}
               <label className="ck-field">
-                <span className="ck-label">Dirección</span>
+                <span className="ck-label">Agencia de Shalom</span>
                 <input
-                  name="address"
+                  name="reference"
                   maxLength={250}
-                  autoComplete="street-address"
-                  placeholder="Jr./Av., número"
-                  defaultValue={old.address}
-                  {...a11y('address')}
+                  placeholder="Ej: Shalom Av. Grau"
+                  defaultValue={old.reference}
+                  {...a11y('reference', 'hint-agency')}
                 />
-                <FieldError id="err-address" message={errors.address} />
+                <span className="ck-hint" id="hint-agency">
+                  La agencia más cercana a ti, donde recoges tu pedido.
+                </span>
+                <FieldError id="err-reference" message={errors.reference} />
+              </label>
+              <label className="ck-field">
+                <span className="ck-label">DNI o carné de extranjería</span>
+                <input
+                  name="doc"
+                  inputMode="numeric"
+                  pattern={DOC_PATTERN}
+                  title={DOC_HINT}
+                  maxLength={12}
+                  placeholder="8 dígitos"
+                  onInput={(event) => keepDigits(event, 12)}
+                  defaultValue={old.doc}
+                  {...a11y('doc', 'hint-doc')}
+                />
+                <span className="ck-hint" id="hint-doc">
+                  Shalom lo pide para entregarte el paquete.
+                </span>
+                <FieldError id="err-doc" message={errors.doc} />
               </label>
             </div>
           ) : null}
