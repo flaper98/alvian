@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDecantOffers, listPerfumes } from '@/lib/db';
 import { getStoreConfig, listPublicFaqs } from '@/lib/store-db';
-import { formatMoney } from '@/lib/store-config';
+import { formatMoney, paymentMethodsText } from '@/lib/store-config';
 import { slugify } from '@/lib/slug';
 import { brandSlug, perfumeBrand } from '@/lib/brands';
 import { guidesForPerfume } from '@/lib/guides';
@@ -104,14 +104,7 @@ export default async function PerfumePage({ params }) {
     getDecantOffers().catch(() => new Map()),
   ]);
   const decants = decantOffers.get(perfume.id) || [];
-  const paymentText =
-    [
-      config.payment.yapeEnabled ? 'Yape o Plin' : null,
-      config.payment.transferEnabled ? 'transferencia' : null,
-      config.payment.cashOnDeliveryEnabled ? 'contra entrega (Pucallpa)' : null,
-    ]
-      .filter(Boolean)
-      .join(', ') || 'WhatsApp';
+  const paymentText = paymentMethodsText(config.payment);
   const localFree = config.shipping.options.some((o) => o.local && !(Number(o.price) > 0));
 
   const brand = perfumeBrand(perfume);
@@ -277,7 +270,10 @@ export default async function PerfumePage({ params }) {
                 </span>
               </summary>
               <div className="acc-b">
-                <p>{config.payment.instructions}</p>
+                <p>
+                  No pagas nada en la web. Al confirmar tu pedido se abre WhatsApp con todo listo y ahí coordinamos el
+                  pago ({paymentText}) y la entrega.
+                </p>
               </div>
             </details>
           </div>

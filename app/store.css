@@ -2046,7 +2046,8 @@ body:has(.sticky-buy.show) .whatsapp-fab {
   white-space: nowrap;
 }
 
-.status-pendiente {
+.status-pendiente,
+.status-pendiente_whatsapp {
   background: var(--status-attention-bg);
   color: var(--status-attention);
 }
@@ -2426,7 +2427,8 @@ body:has(.sticky-buy.show) .whatsapp-fab {
   overflow: hidden;
 }
 
-.status-border-pendiente {
+.status-border-pendiente,
+.status-border-pendiente_whatsapp {
   border-left-color: var(--status-attention);
 }
 

@@ -1,0 +1,897 @@
+/* =====================================================================
+   Checkout simple (/checkout y /checkout/confirmacion): el pedido se
+   cierra por WhatsApp. Guía: docs/checkout-simple/referencia/.
+   Sin amarillo ni dorado. Los selectores empiezan con "html .chk-root"
+   para ganarle al tema de la tienda (theme.css) sin depender del orden.
+   ===================================================================== */
+
+:root {
+  --chk-bg: #f5f4f0;
+  --chk-card: #ffffff;
+  --chk-line: #e7e4dc;
+  --chk-ink: #1d2421;
+  --chk-muted: #4f5a54;
+  --chk-green: #11694a;
+  --chk-deep: #0e2b21;
+  --chk-error: #a3262a;
+  --chk-field: #918977;
+}
+
+html .chk-root {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--chk-bg);
+  color: var(--chk-ink);
+  font-family: var(--font-poppins), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+html .chk-root :is(h1, h2, h3, input, select, button, textarea) {
+  font-family: inherit;
+  letter-spacing: normal;
+}
+
+html .chk-root :focus-visible {
+  outline: 2px solid var(--chk-green);
+  outline-offset: 2px;
+}
+
+/* ---------- Cabecera ---------- */
+
+html .chk-root .chk-top {
+  background: #ffffff;
+  border-bottom: 1px solid var(--chk-line);
+}
+
+html .chk-root .chk-top-row {
+  max-width: 1160px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 10px clamp(16px, 4vw, 40px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+html .chk-root .chk-logo {
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  color: var(--chk-deep);
+  text-decoration: none;
+}
+
+html .chk-root .chk-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--chk-muted);
+  text-decoration: none;
+}
+
+html .chk-root .chk-help:hover {
+  color: var(--chk-ink);
+}
+
+/* ---------- Contenido ---------- */
+
+html .chk-root .chk-main {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 24px clamp(16px, 4vw, 40px) 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+html .chk-root .chk-card {
+  background: var(--chk-card);
+  border: 1px solid var(--chk-line);
+  border-radius: 16px;
+  box-sizing: border-box;
+}
+
+html .chk-root .chk-h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--chk-ink);
+}
+
+/* ---------- Barra de pasos ---------- */
+
+html .chk-root .chk-steps {
+  padding: 20px clamp(12px, 3vw, 32px);
+}
+
+html .chk-root .chk-steps ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+html .chk-root .chk-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+/* Línea hacia el paso siguiente (sale del centro del círculo). */
+html .chk-root .chk-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 19px;
+  left: 50%;
+  width: 100%;
+  height: 2px;
+  background: #dcd8ce;
+}
+
+html .chk-root .chk-step.is-done:not(:last-child)::after {
+  background: var(--chk-green);
+}
+
+html .chk-root .chk-step-dot {
+  position: relative;
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid #ecebe6;
+  background: #ecebe6;
+  color: var(--chk-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+html .chk-root .chk-step.is-done .chk-step-dot {
+  border-color: var(--chk-green);
+  background: var(--chk-green);
+  color: #ffffff;
+}
+
+html .chk-root .chk-step.is-on .chk-step-dot {
+  border-color: #b9dccb;
+  background: var(--chk-green);
+  color: #ffffff;
+}
+
+html .chk-root .chk-step-text {
+  display: flex;
+  flex-direction: column;
+}
+
+html .chk-root .chk-step-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--chk-ink);
+}
+
+html .chk-root .chk-step-sub {
+  font-size: 12px;
+  color: #5f6662;
+}
+
+/* ---------- Dos columnas (en celular el resumen baja) ---------- */
+
+html .chk-root .chk-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 32px;
+}
+
+html .chk-root .chk-col-main {
+  flex: 999 1 540px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+html .chk-root .chk-col-side {
+  flex: 1 1 340px;
+  min-width: 0;
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+html .chk-root .chk-h2 + .chk-card,
+html .chk-root .chk-card + .chk-h2 {
+  margin-top: 0;
+}
+
+html .chk-root .chk-card + .chk-h2 {
+  margin-top: 14px;
+}
+
+/* ---------- Campos ---------- */
+
+html .chk-root .chk-data {
+  padding: 20px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 16px;
+}
+
+html .chk-root .chk-field {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+html .chk-root .chk-input,
+html .chk-root .chk-select {
+  width: 100%;
+  height: 46px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--chk-field);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--chk-ink);
+  font-size: 15px;
+  font-weight: 400;
+  box-shadow: none;
+}
+
+html .chk-root .chk-select {
+  padding: 0 10px;
+}
+
+html .chk-root .chk-input::placeholder {
+  color: #6b736d;
+}
+
+html .chk-root .chk-select:disabled {
+  background: #f1efe9;
+  color: #6b736d;
+  cursor: not-allowed;
+}
+
+html .chk-root :is(.chk-input, .chk-select)[aria-invalid='true'] {
+  border-color: var(--chk-error);
+  box-shadow: 0 0 0 1px var(--chk-error);
+}
+
+/* ---------- Productos y entrega ---------- */
+
+html .chk-root .chk-ship {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+html .chk-root .chk-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+html .chk-root .chk-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+html .chk-root .chk-item-photo {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--chk-line);
+  border-radius: 8px;
+  background: #f6f3ec;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* La foto del catálogo tiene fondo blanco: se funde con el fondo tenue. */
+html .chk-root .chk-item-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+html .chk-root .chk-item-info {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+html .chk-root .chk-item-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+html .chk-root .chk-item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+html .chk-root .chk-item-price {
+  font-weight: 500;
+  color: var(--chk-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+html .chk-root .chk-qty {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #c9c4b8;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+html .chk-root .chk-qty button {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #ffffff;
+  color: var(--chk-ink);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+html .chk-root .chk-qty button:disabled {
+  color: #b5b0a5;
+  cursor: not-allowed;
+}
+
+html .chk-root .chk-qty span {
+  min-width: 24px;
+  text-align: center;
+}
+
+html .chk-root .chk-remove {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--chk-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+html .chk-root .chk-remove:hover {
+  background: #f5f4f0;
+  color: var(--chk-error);
+}
+
+/* Cada opción de entrega es una tarjeta; el <label> la cubre entera. */
+html .chk-root .chk-options {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+html .chk-root .chk-opt {
+  border: 1px solid #e0dcd2;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+html .chk-root .chk-opt.is-on {
+  border: 2px solid var(--chk-ink);
+}
+
+html .chk-root .chk-opt-label {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  cursor: pointer;
+}
+
+/* Con borde de 2px, 1px menos de aire: la tarjeta no salta al elegirla. */
+html .chk-root .chk-opt.is-on .chk-opt-label {
+  padding: 17px 19px;
+}
+
+html .chk-root .chk-opt-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+html .chk-root .chk-opt-title {
+  flex-grow: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+html .chk-root .chk-free {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--chk-green);
+}
+
+html .chk-root .chk-opt-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+
+/* Bolita propia: el <input type="radio"> real sigue ahí (accesible). */
+html .chk-root .chk-radio {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 2px solid var(--chk-ink);
+  border-radius: 50%;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+html .chk-root .chk-radio:checked {
+  background: var(--chk-ink);
+}
+
+html .chk-root .chk-radio:focus-visible {
+  outline: 2px solid var(--chk-ink);
+  outline-offset: 3px;
+}
+
+/* Departamento → Provincia → Distrito (solo en «Envío a provincia»). */
+html .chk-root .chk-geo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 19px 18px 53px;
+}
+
+html .chk-root .chk-geo .chk-field {
+  flex: 1 1 140px;
+}
+
+/* ---------- Resumen ---------- */
+
+html .chk-root .chk-summary {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+html .chk-root .chk-sum-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 15px;
+}
+
+html .chk-root .chk-sum-row dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+html .chk-root .chk-sum-ship {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--chk-line);
+}
+
+html .chk-root .chk-sum-ship dd {
+  color: var(--chk-green);
+  font-weight: 600;
+}
+
+html .chk-root .chk-sum-total {
+  align-items: baseline;
+}
+
+html .chk-root .chk-sum-total dt {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+html .chk-root .chk-sum-total dd {
+  font-size: 24px;
+  font-weight: 600;
+}
+
+html .chk-root .chk-sum-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+}
+
+html .chk-root .chk-terms {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+html .chk-root .chk-terms input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin: 1px 0 0;
+  accent-color: var(--chk-green);
+  cursor: pointer;
+}
+
+html .chk-root .chk-terms.is-invalid {
+  color: var(--chk-error);
+}
+
+html .chk-root .chk-terms.is-invalid input {
+  outline: 2px solid var(--chk-error);
+  outline-offset: 2px;
+}
+
+html .chk-root .chk-terms a,
+html .chk-root .chk-link {
+  color: var(--chk-green);
+  text-underline-offset: 2px;
+}
+
+html .chk-root .chk-alert {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fbeaea;
+  color: #8f1f23;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+html .chk-root .chk-btn {
+  width: 100%;
+  min-height: 54px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--chk-deep);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+html .chk-root .chk-btn:hover {
+  background: #163d2f;
+  color: #ffffff;
+}
+
+html .chk-root .chk-btn:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+html .chk-root .chk-btn-outline {
+  background: #ffffff;
+  color: var(--chk-deep);
+  border: 1.5px solid var(--chk-deep);
+}
+
+html .chk-root .chk-btn-outline:hover {
+  background: #eef6f1;
+  color: var(--chk-deep);
+}
+
+html .chk-root .chk-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid #c8e0d2;
+  border-radius: 10px;
+  background: #eef6f1;
+  font-size: 13px;
+  color: #0f3b2a;
+}
+
+html .chk-root .chk-info svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+html .chk-root .chk-info strong {
+  font-weight: 600;
+}
+
+/* Carrito vacío / cargando. */
+html .chk-root .chk-empty {
+  padding: 40px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+html .chk-root .chk-empty p {
+  margin: 0;
+  color: var(--chk-muted);
+}
+
+html .chk-root .chk-empty .chk-btn {
+  width: auto;
+  padding: 0 28px;
+}
+
+/* Campo trampa para bots. */
+html .chk-root .chk-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* ---------- Confirmación ---------- */
+
+html .chk-root .chk-done {
+  flex: 999 1 460px;
+  min-width: 0;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+html .chk-root .chk-done-check {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--chk-green);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html .chk-root .chk-done-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+html .chk-root .chk-done-code {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--chk-green);
+}
+
+html .chk-root .chk-done-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--chk-ink);
+}
+
+/* Pie legal (app/_store/CheckoutHeader.jsx) con la línea del checkout. */
+html .chk-root .ck-foot {
+  border-top-color: var(--chk-line);
+}
+
+html .chk-root .chk-done-text {
+  margin: 0;
+  color: var(--chk-muted);
+}
+
+html .chk-root .chk-done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+html .chk-root .chk-done-actions .chk-btn {
+  flex: 1 1 220px;
+  width: auto;
+  min-height: 52px;
+}
+
+html .chk-root .chk-done-actions .chk-btn-outline {
+  flex-basis: 180px;
+}
+
+/* Vista previa del mensaje, como chat de WhatsApp. */
+html .chk-root .chk-chat {
+  flex: 1 1 320px;
+  min-width: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #d9e3dd;
+  background: #ece5dd;
+}
+
+html .chk-root .chk-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--chk-deep);
+  color: #ffffff;
+}
+
+html .chk-root .chk-chat-avatar {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--chk-green);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 600;
+}
+
+html .chk-root .chk-chat-who {
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+html .chk-root .chk-chat-who small {
+  font-size: 12px;
+  font-weight: 400;
+  color: #c3cfc8;
+}
+
+html .chk-root .chk-chat-body {
+  padding: 16px;
+}
+
+html .chk-root .chk-bubble {
+  margin: 0 0 0 auto;
+  max-width: 92%;
+  box-sizing: border-box;
+  padding: 10px 12px 16px;
+  border-radius: 12px 12px 2px 12px;
+  background: #d9f2dd;
+  color: #10241b;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+@keyframes chk-pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+html .chk-root .chk-pop {
+  animation: chk-pop 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+html .chk-root .chk-pop-late {
+  animation-delay: 0.15s;
+}
+
+/* ---------- Celular ---------- */
+
+@media (max-width: 900px) {
+  /* El resumen baja debajo del formulario: ya no se queda fijo. */
+  html .chk-root .chk-col-side {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  html .chk-root .chk-main {
+    gap: 20px;
+    padding-top: 16px;
+  }
+  html .chk-root :is(.chk-data, .chk-ship, .chk-summary, .chk-done) {
+    padding: 16px;
+  }
+  html .chk-root .chk-opt-label {
+    padding: 14px 14px;
+  }
+  html .chk-root .chk-opt.is-on .chk-opt-label {
+    padding: 13px 13px;
+  }
+  html .chk-root .chk-geo {
+    padding: 0 13px 14px 13px;
+  }
+}
+
+@media (max-width: 420px) {
+  html .chk-root .chk-steps {
+    padding: 16px 8px;
+  }
+  html .chk-root .chk-step-title {
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html .chk-root .chk-pop {
+    animation: none;
+  }
+  html .chk-root .chk-btn {
+    transition: none;
+  }
+}

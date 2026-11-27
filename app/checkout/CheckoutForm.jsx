@@ -1,720 +1,352 @@
 'use client';
 
-import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
-import { useFormStatus } from 'react-dom';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { upload } from '@vercel/blob/client';
 import { placeOrderAction } from '@/lib/store-actions';
+import { formatMoney } from '@/lib/store-config';
 import {
-  PHONE_PATTERN,
-  PHONE_HINT,
-  DOC_PATTERN,
-  DOC_HINT,
-  NAME_PATTERN,
-  NAME_HINT,
-  docError,
-  emailError,
-  keepDigits,
-  nameError,
-  phoneError,
-} from '@/lib/customer-validation';
-import {
-  DEPARTMENTS,
-  PAYMENT_METHODS,
-  availablePaymentMethods,
-  formatMoney,
-  shippingCostFor,
-} from '@/lib/store-config';
+  DELIVERY,
+  checkOrderForm,
+  departmentsOf,
+  districtsOf,
+  provincesOf,
+} from '@/lib/checkout-whatsapp.mjs';
 import { optimizedUrl } from '../SiteImage';
 import { cartKey, useCart } from '../_store/CartProvider';
-import {
-  IconBag,
-  IconChat,
-  IconCheck,
-  IconLock,
-  IconMinus,
-  IconPlus,
-  IconShield,
-  IconTruck,
-  IconUpload,
-} from '../_store/icons';
+import { IconChatBubble } from './CheckoutChrome';
 
-// Distritos de Pucallpa para el delivery (el resto del Perú va por agencia).
-const PUCALLPA_DISTRICTS = ['Callería', 'Yarinacocha', 'Manantay'];
-
-// Pestañas de pago: Yape y Plin van juntos (se paga a un mismo número).
-const PAY_LABELS = { ...PAYMENT_METHODS, yape: 'Yape / Plin', transfer: 'Transferencia bancaria' };
-
-/**
- * Tipo de entrega según la opción configurada en /admin/tienda: fuera de
- * Pucallpa es "provincia"; en Pucallpa, "recojo" si la opción es de recoger y
- * "pucallpa" (delivery) en los demás casos.
- */
-function deliveryKind(option) {
-  if (!option) return 'pucallpa';
-  if (!option.local) return 'provincia';
-  return /recoj|recog|retir/i.test(`${option.id} ${option.name}`) ? 'recojo' : 'pucallpa';
-}
-
-/** Lo mismo que revisa el servidor, campo por campo, para avisar junto a cada uno. */
-function validate(form, { kind, voucherRequired, method, voucherUrl }) {
-  const value = (name) => String(form.elements.namedItem(name)?.value || '').trim();
-  const errors = {
-    name: value('name') ? nameError(value('name')) : 'Escribe tu nombre y apellido.',
-    phone: value('phone') ? phoneError(value('phone')) : 'Escribe tu celular de 9 dígitos.',
-    email: emailError(value('email')),
-  };
-  if (kind === 'provincia') {
-    errors.department = DEPARTMENTS.includes(value('department')) ? null : 'Elige tu departamento.';
-    errors.province = value('province').length < 3 ? 'Escribe tu provincia.' : null;
-    errors.district = value('district').length < 3 ? 'Escribe tu distrito.' : null;
-    errors.reference = value('reference').length < 3 ? 'Escribe la agencia de Shalom donde lo recoges.' : null;
-    errors.doc = docError(value('doc'), { required: true });
-  }
-  if (kind === 'pucallpa') {
-    errors.address = value('address').length < 5 ? 'Escribe tu dirección de entrega completa.' : null;
-  }
-  if (voucherRequired && method !== 'contraentrega' && !voucherUrl) {
-    errors.voucher = 'Sube la captura de tu pago para continuar.';
-  }
-  if (!form.elements.namedItem('terms')?.checked) {
-    errors.terms = 'Acepta los términos y la política de privacidad para continuar.';
-  }
-  return Object.fromEntries(Object.entries(errors).filter(([, message]) => message));
-}
-
-function SubmitButton({ disabled, total }) {
-  const { pending } = useFormStatus();
+function IconPin() {
   return (
-    <button className="ck-submit" type="submit" disabled={pending || disabled}>
-      <IconLock size={20} />
-      {pending ? 'Enviando pedido…' : `Confirmar pedido · ${formatMoney(total)}`}
-    </button>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </svg>
   );
 }
 
-/** "921590084" → "921 ••• 084": el número completo solo se copia, no queda a la vista. */
-function maskPhone(value) {
-  const digits = String(value || '').replace(/\D/g, '');
-  if (digits.length < 7) return value;
-  return `${digits.slice(0, 3)} ••• ${digits.slice(-3)}`;
-}
-
-function CopyButton({ value, label, onFail }) {
-  const [copied, setCopied] = useState(false);
+function IconTruck() {
   return (
-    <button
-      type="button"
-      className="ck-copy"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(String(value).replace(/\s/g, ''));
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1800);
-        } catch (error) {
-          setCopied(false);
-          onFail?.();
-        }
-      }}
-    >
-      {copied ? '¡Copiado!' : label}
-    </button>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.5 6.5h11v9.5h-11z" />
+      <path d="M13.5 9.5h4l3 3.2v3.3h-7" />
+      <circle cx="6.5" cy="17.5" r="1.6" />
+      <circle cx="17" cy="17.5" r="1.6" />
+    </svg>
   );
 }
 
-function FieldError({ id, message }) {
-  if (!message) return null;
+function IconTrash() {
   return (
-    <p className="ck-error" id={id}>
-      {message}
-    </p>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 7h16" />
+      <path d="M9 7V4h6v3" />
+      <path d="M6 7l1 13h10l1-13" />
+      <path d="M10 11v6M14 11v6" />
+    </svg>
   );
 }
 
-function VoucherField({ required, voucherUrl, setVoucherUrl, error }) {
-  const [state, setState] = useState({ uploading: false, error: '', name: '', preview: '' });
-  const inputRef = useRef(null);
-
-  async function onChange(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (file.size > 6 * 1024 * 1024) {
-      setState((s) => ({ ...s, error: 'El archivo supera 6 MB. Elige una captura más liviana.' }));
-      return;
-    }
-    const preview = file.type.startsWith('image/') ? URL.createObjectURL(file) : '';
-    setState({ uploading: true, error: '', name: file.name, preview });
-    try {
-      const safeName = file.name.replace(/[^\w.\- ]/g, '_').slice(-80) || 'comprobante';
-      const blob = await upload(`comprobantes/${safeName}`, file, {
-        access: 'public',
-        handleUploadUrl: '/api/voucher',
-      });
-      setVoucherUrl(blob.url);
-      setState((s) => ({ ...s, uploading: false }));
-    } catch (uploadError) {
-      setVoucherUrl('');
-      setState((s) => ({
-        ...s,
-        uploading: false,
-        error: 'No se pudo subir la captura. Intenta de nuevo o envíala luego por WhatsApp.',
-      }));
-    } finally {
-      if (inputRef.current) inputRef.current.value = '';
-    }
-  }
-
-  const message = state.error || error;
+function IconInfo() {
   return (
-    <div className="ck-upload">
-      <label className={`ck-upload-box${message ? ' is-invalid' : ''}${voucherUrl ? ' is-done' : ''}`}>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*,application/pdf"
-          onChange={onChange}
-          aria-describedby={message ? 'err-voucher' : 'hint-voucher'}
-        />
-        {state.name ? (
-          <span className="ck-upload-preview">
-            {state.preview ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={state.preview} alt="" width={56} height={56} />
-            ) : null}
-            <span>
-              <strong>{state.name}</strong>
-              <small>
-                {state.uploading
-                  ? 'Subiendo…'
-                  : voucherUrl
-                    ? '✓ Captura lista · toca para cambiarla'
-                    : 'Toca para intentar de nuevo'}
-              </small>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#11694a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5" />
+      <path d="M12 7.5v.5" />
+    </svg>
+  );
+}
+
+const OPTIONS = [
+  { ...DELIVERY.pucallpa, Icon: IconPin },
+  { ...DELIVERY.provincia, Icon: IconTruck },
+];
+
+// Orden en que se lleva el foco al primer campo con problema.
+const FIELD_ORDER = ['name', 'phone', 'department', 'province', 'district', 'terms'];
+
+/** Productos del carrito: foto, nombre, cantidad (− / +) y eliminar. */
+function CartItems({ items, setQty }) {
+  return (
+    <ul className="chk-items" aria-label="Tus productos">
+      {items.map((item) => {
+        const key = cartKey(item);
+        return (
+          <li className="chk-item" key={key}>
+            <span className="chk-item-photo" aria-hidden="true">
+              {item.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={optimizedUrl(item.image, 128)} alt="" width={52} height={52} loading="lazy" />
+              ) : null}
             </span>
-          </span>
-        ) : (
-          <span className="ck-upload-empty">
-            <IconUpload size={26} />
-            <strong>Sube la captura de tu pago{required ? '' : ' (opcional)'}</strong>
-            <small id="hint-voucher">JPG, PNG o PDF · máx. 6 MB</small>
-          </span>
-        )}
-      </label>
-      <FieldError id="err-voucher" message={message} />
-    </div>
-  );
-}
-
-/** Lista del resumen: foto, nombre, cantidad (− / +) y subtotal de cada perfume. */
-function SummaryItems({ items, setQty }) {
-  return (
-    <ul className="ck-items">
-      {items.map((item) => (
-        <li className="ck-item" key={cartKey(item)}>
-          {item.image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={optimizedUrl(item.image, 128)} alt="" width={64} height={64} loading="lazy" />
-          ) : (
-            <span className="ck-item-noimg" aria-hidden="true" />
-          )}
-          <div className="ck-item-info">
-            <p>{item.name}</p>
-            <div className="ck-qty" role="group" aria-label={`Cantidad de ${item.name}`}>
-              <button
-                type="button"
-                onClick={() => setQty(cartKey(item), item.qty - 1)}
-                disabled={item.qty <= 1}
-                aria-label={`Quitar uno de ${item.name}`}
-              >
-                <IconMinus size={18} />
-              </button>
-              <span aria-live="polite">{item.qty}</span>
-              <button
-                type="button"
-                onClick={() => setQty(cartKey(item), item.qty + 1)}
-                disabled={item.stock > 0 && item.qty >= item.stock}
-                aria-label={`Agregar uno de ${item.name}`}
-              >
-                <IconPlus size={18} />
-              </button>
-              <button type="button" className="ck-item-remove" onClick={() => setQty(cartKey(item), 0)}>
-                Quitar
-              </button>
-            </div>
-          </div>
-          <strong className="ck-item-total">{formatMoney(item.price * item.qty)}</strong>
-        </li>
-      ))}
+            <span className="chk-item-info">
+              <p className="chk-item-name">{item.name}</p>
+              <span className="chk-item-row">
+                <span>Cantidad:</span>
+                <span className="chk-qty" role="group" aria-label={`Cantidad de ${item.name}`}>
+                  <button
+                    type="button"
+                    onClick={() => setQty(key, item.qty - 1)}
+                    disabled={item.qty <= 1}
+                    aria-label={`Quitar uno de ${item.name}`}
+                  >
+                    −
+                  </button>
+                  <span aria-live="polite">{item.qty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQty(key, item.qty + 1)}
+                    disabled={item.qty >= 20}
+                    aria-label={`Agregar uno de ${item.name}`}
+                  >
+                    +
+                  </button>
+                </span>
+                <span className="chk-item-price">{formatMoney(item.price * item.qty)}</span>
+              </span>
+            </span>
+            <button
+              type="button"
+              className="chk-remove"
+              onClick={() => setQty(key, 0)}
+              aria-label={`Eliminar ${item.name}`}
+            >
+              <IconTrash />
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-function Totals({ subtotal, shipping, total }) {
+function GeoSelect({ label, name, value, options, disabled, invalid, onChange }) {
   return (
-    <dl className="ck-totals">
-      <div>
-        <dt>Subtotal</dt>
-        <dd>{formatMoney(subtotal)}</dd>
-      </div>
-      <div>
-        <dt>Envío</dt>
-        <dd>{shipping > 0 ? formatMoney(shipping) : <span className="pill-free">Gratis</span>}</dd>
-      </div>
-      <div className="ck-total">
-        <dt>Total</dt>
-        <dd>{formatMoney(total)}</dd>
-      </div>
-    </dl>
+    <label className="chk-field">
+      <span>{label}</span>
+      <select
+        className="chk-select"
+        name={name}
+        value={value}
+        disabled={disabled}
+        aria-invalid={invalid ? 'true' : 'false'}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">Elige</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
-export default function CheckoutForm({ config }) {
+/**
+ * Checkout simple: datos, entrega (Pucallpa o provincia) y «Confirmar por
+ * WhatsApp». La web no cobra: el servidor guarda el pedido y la confirmación
+ * abre WhatsApp con el pedido escrito.
+ */
+export default function CheckoutForm() {
   const { items, subtotal, ready, setQty } = useCart();
-  const [state, formAction] = useActionState(placeOrderAction, { error: null });
-  const old = state?.fields || {};
-  const options = config.shipping.options;
-
-  const [shippingId, setShippingId] = useState(old.shipping || options[0]?.id || '');
-  const option = options.find((o) => o.id === shippingId) || options[0];
-  const kind = deliveryKind(option);
-  const methods = useMemo(() => availablePaymentMethods(config, option), [config, option]);
-  const [method, setMethod] = useState(old.method || methods[0] || '');
-  // Si el navegador no deja copiar, se muestra el número completo para que lo escriban.
-  const [showYapeNumber, setShowYapeNumber] = useState(false);
-  const [voucherUrl, setVoucherUrl] = useState(old.voucherUrl || '');
-  const [department, setDepartment] = useState(old.department || (kind === 'provincia' ? '' : 'Ucayali'));
-  const [errors, setErrors] = useState({});
-  const previousKind = useRef(kind);
+  const [state, formAction, pending] = useActionState(placeOrderAction, { error: null });
+  const [form, setForm] = useState({
+    name: '',
+    phone: '',
+    ship: 'pucallpa',
+    department: '',
+    province: '',
+    district: '',
+    terms: false,
+  });
+  const [tried, setTried] = useState(false);
+  const [ubigeo, setUbigeo] = useState(null);
+  const formRef = useRef(null);
   const alertRef = useRef(null);
 
-  // Si el método elegido deja de estar disponible (p. ej. contra entrega fuera
-  // de Pucallpa), se cambia al primero disponible.
+  // La lista de distritos (≈26 KB) se carga solo si eligen envío a provincia.
   useEffect(() => {
-    if (!methods.includes(method)) setMethod(methods[0] || '');
-  }, [methods, method]);
+    if (form.ship !== 'provincia' || ubigeo) return;
+    let alive = true;
+    import('@/lib/ubigeo-peru.json').then((module) => {
+      if (alive) setUbigeo(module.default);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [form.ship, ubigeo]);
 
-  // En Pucallpa el departamento es Ucayali; al pasar a provincia se elige de nuevo.
-  useEffect(() => {
-    if (kind !== 'provincia') setDepartment('Ucayali');
-    else if (previousKind.current !== 'provincia') setDepartment('');
-    previousKind.current = kind;
-  }, [kind]);
-
-  useEffect(() => {
-    if (voucherUrl) setErrors((current) => ({ ...current, voucher: undefined }));
-  }, [voucherUrl]);
-
-  // Error del servidor (p. ej. stock o envío): se muestra arriba y se lleva la vista ahí.
+  // Error del servidor (p. ej. un perfume ya no está): el aviso se lee en voz alta y se enfoca.
   useEffect(() => {
     if (state?.error) alertRef.current?.focus();
   }, [state]);
 
-  const shipping = shippingCostFor(config, option, subtotal);
-  const total = subtotal + shipping;
-  const voucherRequired = config.payment.voucherRequired && method !== 'contraentrega';
+  const set = (patch) => setForm((current) => ({ ...current, ...patch }));
+  const check = checkOrderForm(form, ubigeo);
+  const showErrors = tried && !check.ok;
+  const invalid = (field) => (showErrors && check.invalid[field] ? 'true' : 'false');
+  const count = items.reduce((sum, item) => sum + item.qty, 0);
   const cartJson = JSON.stringify(items.map((i) => ({ id: i.id, qty: i.qty, ml: i.ml || null })));
-  const count = items.reduce((sum, i) => sum + i.qty, 0);
-
-  // Props comunes de accesibilidad para cada campo con su mensaje de error.
-  const a11y = (name, hintId) => ({
-    'aria-invalid': errors[name] ? true : undefined,
-    'aria-describedby': errors[name] ? `err-${name}` : hintId,
-  });
+  const alertText = showErrors ? check.message : state?.error || '';
 
   function onSubmit(event) {
-    const found = validate(event.currentTarget, { kind, voucherRequired, method, voucherUrl });
-    if (Object.keys(found).length === 0) return;
+    if (check.ok) return; // sigue al servidor
     event.preventDefault();
-    setErrors(found);
-    const first = Object.keys(found)[0];
-    const target =
-      first === 'voucher'
-        ? event.currentTarget.querySelector('.ck-upload input')
-        : event.currentTarget.elements.namedItem(first);
+    setTried(true);
+    const first = FIELD_ORDER.find((field) => check.invalid[field]);
+    const target = first ? formRef.current?.elements.namedItem(first) : null;
     if (target && typeof target.focus === 'function') target.focus();
-  }
-
-  // Al corregir un campo, su mensaje de error desaparece.
-  function onInput(event) {
-    const name = event.target?.name;
-    if (name && errors[name]) setErrors((current) => ({ ...current, [name]: undefined }));
   }
 
   if (ready && items.length === 0) {
     return (
-      <div className="ck-empty">
-        <IconBag size={44} />
-        <h2>Tu carrito está vacío</h2>
-        <p>Agrega tus fragancias favoritas para continuar con tu compra.</p>
-        <Link href="/#catalogo" className="ck-btn">
-          Ver la colección
+      <section className="chk-card chk-empty">
+        <h1 className="chk-h2">Tu carrito está vacío</h1>
+        <p>Agrega tus fragancias favoritas para hacer tu pedido.</p>
+        <Link href="/#catalogo" className="chk-btn">
+          Ver perfumes
         </Link>
-      </div>
+      </section>
     );
   }
 
   return (
-    <form className="ck-grid" action={formAction} onSubmit={onSubmit} onInput={onInput} noValidate>
+    <form ref={formRef} className="chk-layout" action={formAction} onSubmit={onSubmit} noValidate>
+      <h1 className="sr-only">Finalizar pedido</h1>
       <input type="hidden" name="cart" value={cartJson} />
-      <input type="hidden" name="voucherUrl" value={voucherUrl} />
-      <input type="text" name="website" className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+      <input type="text" name="website" className="chk-hp" tabIndex={-1} autoComplete="off" aria-hidden="true" />
 
-      {/* Celular: el resumen va arriba, plegado, con el total a la vista. */}
-      <details className="ck-mobile-sum">
-        <summary>
-          <span>
-            <IconBag size={18} /> Ver resumen ({count} {count === 1 ? 'producto' : 'productos'})
-          </span>
-          <strong>{formatMoney(total)}</strong>
-        </summary>
-        <div className="ck-mobile-sum-body">
-          <SummaryItems items={items} setQty={setQty} />
-          <Totals subtotal={subtotal} shipping={shipping} total={total} />
-        </div>
-      </details>
-
-      <div className="ck-main">
-        {state?.error ? (
-          <div className="ck-alert" role="alert" tabIndex={-1} ref={alertRef}>
-            <strong>No pudimos confirmar tu pedido.</strong> {state.error}
-          </div>
-        ) : null}
-
-        <section className="ck-card" aria-labelledby="ck-s1">
-          <h2 className="ck-card-title" id="ck-s1">
-            <span className="ck-num">1</span>¿Cómo te contactamos?
-          </h2>
-          <label className="ck-field">
-            <span className="ck-label">Nombre completo</span>
+      <div className="chk-col-main">
+        <h2 className="chk-h2" id="chk-datos">
+          Tus datos
+        </h2>
+        <section className="chk-card chk-data" aria-labelledby="chk-datos">
+          <label className="chk-field">
+            <span>Nombre completo</span>
             <input
+              className="chk-input"
               name="name"
               autoComplete="name"
-              pattern={NAME_PATTERN}
-              title={NAME_HINT}
-              maxLength={120}
               placeholder="Nombre y apellido"
-              defaultValue={old.name}
-              {...a11y('name')}
+              maxLength={120}
+              value={form.name}
+              onChange={(event) => set({ name: event.target.value })}
+              aria-invalid={invalid('name')}
             />
-            <FieldError id="err-name" message={errors.name} />
           </label>
-          <label className="ck-field">
-            <span className="ck-label">Celular (WhatsApp)</span>
+          <label className="chk-field">
+            <span>Celular con WhatsApp</span>
             <input
+              className="chk-input"
               name="phone"
               type="tel"
               inputMode="numeric"
               autoComplete="tel-national"
-              pattern={PHONE_PATTERN}
-              title={PHONE_HINT}
-              maxLength={9}
-              placeholder="987654321"
-              onInput={(event) => keepDigits(event, 9)}
-              defaultValue={old.phone}
-              {...a11y('phone', 'hint-phone')}
+              placeholder="987 654 321"
+              maxLength={15}
+              value={form.phone}
+              onChange={(event) => set({ phone: event.target.value.replace(/[^\d +]/g, '') })}
+              aria-invalid={invalid('phone')}
             />
-            <span className="ck-hint" id="hint-phone">
-              Aquí te confirmamos tu pedido.
-            </span>
-            <FieldError id="err-phone" message={errors.phone} />
-          </label>
-          <label className="ck-field">
-            <span className="ck-label">
-              Correo <span className="ck-optional">(opcional)</span>
-            </span>
-            <input
-              name="email"
-              type="email"
-              autoComplete="email"
-              maxLength={120}
-              placeholder="tucorreo@ejemplo.com"
-              defaultValue={old.email}
-              {...a11y('email')}
-            />
-            <FieldError id="err-email" message={errors.email} />
           </label>
         </section>
 
-        <section className="ck-card" aria-labelledby="ck-s2">
-          <h2 className="ck-card-title" id="ck-s2">
-            <span className="ck-num">2</span>¿Cómo lo recibes?
-          </h2>
-          <div className="ck-options" role="radiogroup" aria-label="Forma de entrega">
-            {options.map((o) => {
-              const cost = shippingCostFor(config, o, subtotal);
+        <h2 className="chk-h2" id="chk-entrega">
+          ¿Cómo lo recibes?
+        </h2>
+        <section className="chk-card chk-ship" aria-labelledby="chk-entrega">
+          {ready ? <CartItems items={items} setQty={setQty} /> : <p className="chk-item-price">Cargando tu carrito…</p>}
+
+          <fieldset className="chk-options">
+            <legend className="sr-only">Forma de entrega</legend>
+            {OPTIONS.map(({ id, name, detail, Icon }) => {
+              const on = form.ship === id;
               return (
-                <label className={`ck-option${o.id === shippingId ? ' is-on' : ''}`} key={o.id}>
-                  <input
-                    type="radio"
-                    name="shipping"
-                    value={o.id}
-                    checked={o.id === shippingId}
-                    onChange={() => setShippingId(o.id)}
-                  />
-                  <span className="ck-option-body">
-                    <strong>{o.name}</strong>
-                    {o.detail ? <small>{o.detail}</small> : null}
-                  </span>
-                  {cost > 0 ? (
-                    <span className="pill-cost">{formatMoney(cost)}</span>
-                  ) : (
-                    <span className="pill-free">Gratis</span>
-                  )}
-                </label>
+                <div className={`chk-opt${on ? ' is-on' : ''}`} key={id}>
+                  <label className="chk-opt-label">
+                    <span className="chk-opt-head">
+                      <Icon />
+                      <span className="chk-opt-title">{name}</span>
+                      <span className="chk-free">Gratis</span>
+                    </span>
+                    <span className="chk-opt-line">
+                      <input
+                        className="chk-radio"
+                        type="radio"
+                        name="ship"
+                        value={id}
+                        checked={on}
+                        onChange={() => set({ ship: id })}
+                      />
+                      <span>{detail}</span>
+                    </span>
+                  </label>
+
+                  {id === 'provincia' && on ? (
+                    <div className="chk-geo">
+                      <GeoSelect
+                        label="Departamento"
+                        name="department"
+                        value={form.department}
+                        options={departmentsOf(ubigeo)}
+                        disabled={!ubigeo}
+                        invalid={invalid('department') === 'true'}
+                        onChange={(department) => set({ department, province: '', district: '' })}
+                      />
+                      <GeoSelect
+                        label="Provincia"
+                        name="province"
+                        value={form.province}
+                        options={provincesOf(ubigeo, form.department)}
+                        disabled={!form.department}
+                        invalid={invalid('province') === 'true'}
+                        onChange={(province) => set({ province, district: '' })}
+                      />
+                      <GeoSelect
+                        label="Distrito"
+                        name="district"
+                        value={form.district}
+                        options={districtsOf(ubigeo, form.department, form.province)}
+                        disabled={!form.province}
+                        invalid={invalid('district') === 'true'}
+                        onChange={(district) => set({ district })}
+                      />
+                    </div>
+                  ) : null}
+                </div>
               );
             })}
-          </div>
-
-          {kind === 'pucallpa' ? (
-            <div className="ck-fields" key="pucallpa">
-              {/* En Pucallpa solo se pide la dirección; lo demás va fijo. */}
-              <input type="hidden" name="department" value="Ucayali" />
-              <input type="hidden" name="province" value="Coronel Portillo" />
-              <input type="hidden" name="district" value="Pucallpa" />
-              <label className="ck-field">
-                <span className="ck-label">Dirección de entrega</span>
-                <input
-                  name="address"
-                  minLength={5}
-                  maxLength={250}
-                  autoComplete="street-address"
-                  placeholder="Jr./Av., número"
-                  defaultValue={old.address}
-                  {...a11y('address', 'hint-address')}
-                />
-                <span className="ck-hint" id="hint-address">
-                  Entregamos en {PUCALLPA_DISTRICTS.join(', ').replace(/, ([^,]*)$/, ' y $1')}.
-                </span>
-                <FieldError id="err-address" message={errors.address} />
-              </label>
-              <label className="ck-field">
-                <span className="ck-label">
-                  Referencia <span className="ck-optional">(opcional)</span>
-                </span>
-                <input
-                  name="reference"
-                  maxLength={250}
-                  placeholder="Frente al parque, portón negro…"
-                  defaultValue={old.reference}
-                />
-              </label>
-            </div>
-          ) : null}
-
-          {kind === 'provincia' ? (
-            <div className="ck-fields" key="provincia">
-              <div className="ck-row">
-                <label className="ck-field">
-                  <span className="ck-label">Departamento</span>
-                  <select
-                    name="department"
-                    value={department}
-                    onChange={(event) => setDepartment(event.target.value)}
-                    {...a11y('department')}
-                  >
-                    <option value="" disabled>
-                      Elige tu departamento
-                    </option>
-                    {DEPARTMENTS.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                  <FieldError id="err-department" message={errors.department} />
-                </label>
-                <label className="ck-field">
-                  <span className="ck-label">Provincia</span>
-                  <input name="province" maxLength={80} defaultValue={old.province} {...a11y('province')} />
-                  <FieldError id="err-province" message={errors.province} />
-                </label>
-              </div>
-              <label className="ck-field">
-                <span className="ck-label">Distrito</span>
-                <input name="district" maxLength={80} defaultValue={old.district} {...a11y('district')} />
-                <FieldError id="err-district" message={errors.district} />
-              </label>
-              {/* Se recoge en la agencia: no hace falta la dirección de la casa. */}
-              <label className="ck-field">
-                <span className="ck-label">Agencia de Shalom</span>
-                <input
-                  name="reference"
-                  maxLength={250}
-                  placeholder="Ej: Shalom Av. Grau"
-                  defaultValue={old.reference}
-                  {...a11y('reference', 'hint-agency')}
-                />
-                <span className="ck-hint" id="hint-agency">
-                  La agencia más cercana a ti, donde recoges tu pedido.
-                </span>
-                <FieldError id="err-reference" message={errors.reference} />
-              </label>
-              <label className="ck-field">
-                <span className="ck-label">DNI o carné de extranjería</span>
-                <input
-                  name="doc"
-                  inputMode="numeric"
-                  pattern={DOC_PATTERN}
-                  title={DOC_HINT}
-                  maxLength={12}
-                  placeholder="8 dígitos"
-                  onInput={(event) => keepDigits(event, 12)}
-                  defaultValue={old.doc}
-                  {...a11y('doc', 'hint-doc')}
-                />
-                <span className="ck-hint" id="hint-doc">
-                  Shalom lo pide para entregarte el paquete.
-                </span>
-                <FieldError id="err-doc" message={errors.doc} />
-              </label>
-            </div>
-          ) : null}
-
-          {kind === 'recojo' ? (
-            <div className="ck-fields" key="recojo">
-              {/* El servidor pide distrito y dirección: en el recojo se completan solos. */}
-              <input type="hidden" name="department" value="Ucayali" />
-              <input type="hidden" name="province" value="Coronel Portillo" />
-              <input type="hidden" name="district" value="Pucallpa" />
-              <input type="hidden" name="address" value="Recojo coordinado por WhatsApp" />
-              <p className="ck-note">
-                <IconChat size={18} />
-                <span>
-                  No necesitas dirección: te escribimos por WhatsApp para coordinar el lugar y la hora del recojo en
-                  Pucallpa.
-                </span>
-              </p>
-            </div>
-          ) : null}
-        </section>
-
-        <section className="ck-card" aria-labelledby="ck-s3">
-          <h2 className="ck-card-title" id="ck-s3">
-            <span className="ck-num">3</span>¿Cómo pagas?
-          </h2>
-          <div className="ck-tabs" role="radiogroup" aria-label="Forma de pago">
-            {methods.map((m) => (
-              <label className={`ck-tab${m === method ? ' is-on' : ''}`} key={m}>
-                <input type="radio" name="method" value={m} checked={m === method} onChange={() => setMethod(m)} />
-                <span>{PAY_LABELS[m] || m}</span>
-              </label>
-            ))}
-          </div>
-
-          {method === 'yape' ? (
-            <div className="ck-yape">
-              <div className="ck-yape-info">
-                <p className="ck-yape-label">Yapea o plinea al número</p>
-                <p className="ck-yape-number">
-                  {showYapeNumber ? config.payment.yapeNumber : maskPhone(config.payment.yapeNumber)}
-                </p>
-                <CopyButton
-                  value={config.payment.yapeNumber}
-                  label="Copiar número"
-                  onFail={() => setShowYapeNumber(true)}
-                />
-                {config.payment.yapeName ? (
-                  <p className="ck-yape-holder">
-                    Titular: <strong>{config.payment.yapeName}</strong>
-                  </p>
-                ) : null}
-                <div className="ck-yape-amount">
-                  <span>Monto exacto</span>
-                  <strong>{formatMoney(total)}</strong>
-                  <CopyButton value={total.toFixed(2)} label="Copiar monto" />
-                </div>
-              </div>
-              {config.payment.yapeQr ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={config.payment.yapeQr}
-                  alt="Código QR de Yape de Alvian Perfumes"
-                  className="ck-yape-qr"
-                  width={160}
-                  height={160}
-                />
-              ) : null}
-            </div>
-          ) : null}
-
-          {method === 'transfer' ? (
-            <div className="ck-banks">
-              {config.payment.banks.map((b, i) => (
-                <div className="ck-bank" key={i}>
-                  <strong>{b.bank}</strong>
-                  {b.account ? (
-                    <p>
-                      Cuenta: <span>{b.account}</span> <CopyButton value={b.account} label="Copiar" />
-                    </p>
-                  ) : null}
-                  {b.cci ? (
-                    <p>
-                      CCI: <span>{b.cci}</span> <CopyButton value={b.cci} label="Copiar" />
-                    </p>
-                  ) : null}
-                  {b.holder ? <p className="ck-hint">Titular: {b.holder}</p> : null}
-                </div>
-              ))}
-              <div className="ck-yape-amount">
-                <span>Monto a transferir</span>
-                <strong>{formatMoney(total)}</strong>
-                <CopyButton value={total.toFixed(2)} label="Copiar monto" />
-              </div>
-            </div>
-          ) : null}
-
-          {method === 'contraentrega' ? (
-            <div className="ck-cod">
-              <IconCheck size={20} />
-              <p>
-                Pagas <strong>{formatMoney(total)}</strong> al recibir tu pedido, en efectivo, Yape o Plin. Te escribimos
-                por WhatsApp para coordinar la hora.
-              </p>
-            </div>
-          ) : null}
-
-          {method !== 'contraentrega' ? (
-            <>
-              {config.payment.instructions ? <p className="ck-hint">{config.payment.instructions}</p> : null}
-              <VoucherField
-                required={voucherRequired}
-                voucherUrl={voucherUrl}
-                setVoucherUrl={setVoucherUrl}
-                error={errors.voucher}
-              />
-              <label className="ck-field">
-                <span className="ck-label">
-                  N.º de operación <span className="ck-optional">(opcional)</span>
-                </span>
-                <input name="operation" maxLength={60} defaultValue={old.operation} />
-              </label>
-            </>
-          ) : null}
-
-          <details className="ck-notes" open={Boolean(old.notes)}>
-            <summary>¿Es para regalo o quieres dejar una nota?</summary>
-            <label className="ck-field">
-              <span className="ck-label">Nota para tu pedido</span>
-              <textarea name="notes" rows={3} maxLength={500} defaultValue={old.notes} placeholder="Ej: es para regalo" />
-            </label>
-          </details>
+          </fieldset>
         </section>
       </div>
 
-      <aside className="ck-summary" aria-label="Resumen del pedido">
-        <div className="ck-card ck-summary-card">
-          <h2 className="ck-summary-title">Resumen del pedido</h2>
-          <div className="ck-summary-items">
-            {ready ? <SummaryItems items={items} setQty={setQty} /> : <p className="ck-hint">Cargando tu carrito…</p>}
-          </div>
-          <Totals subtotal={subtotal} shipping={shipping} total={total} />
-          <label className={`ck-terms${errors.terms ? ' is-invalid' : ''}`}>
+      <aside className="chk-col-side" aria-labelledby="chk-resumen">
+        <h2 className="chk-h2" id="chk-resumen">
+          Resumen de la compra
+        </h2>
+        <section className="chk-card chk-summary">
+          <dl className="chk-sum-list">
+            <div className="chk-sum-row">
+              <dt>Productos ({count})</dt>
+              <dd>{formatMoney(subtotal)}</dd>
+            </div>
+            <div className="chk-sum-row chk-sum-ship">
+              <dt>Entrega</dt>
+              <dd>Gratis</dd>
+            </div>
+            <div className="chk-sum-row chk-sum-total">
+              <dt>Total</dt>
+              <dd>{formatMoney(subtotal)}</dd>
+            </div>
+          </dl>
+
+          <label className={`chk-terms${showErrors && check.invalid.terms ? ' is-invalid' : ''}`}>
             <input
               type="checkbox"
               name="terms"
-              defaultChecked={old.terms === 'on'}
-              aria-invalid={errors.terms ? true : undefined}
-              aria-describedby={errors.terms ? 'err-terms' : undefined}
+              checked={form.terms}
+              onChange={(event) => set({ terms: event.target.checked })}
+              aria-invalid={invalid('terms')}
             />
             <span>
               Acepto los{' '}
@@ -728,25 +360,26 @@ export default function CheckoutForm({ config }) {
               .
             </span>
           </label>
-          <FieldError id="err-terms" message={errors.terms} />
-          <SubmitButton disabled={!ready || items.length === 0} total={total} />
-          <p className="ck-confirm-note">
-            {method === 'contraentrega'
-              ? 'Pagas al recibir. Te confirmamos por WhatsApp.'
-              : 'Tu pedido se confirma cuando verificamos tu pago.'}
+
+          {alertText ? (
+            <p className="chk-alert" role="alert" tabIndex={-1} ref={alertRef}>
+              {alertText}
+            </p>
+          ) : null}
+
+          <button type="submit" className="chk-btn" disabled={pending || !ready || items.length === 0}>
+            <IconChatBubble size={20} />
+            <span>{pending ? 'Preparando tu pedido…' : 'Confirmar por WhatsApp'}</span>
+          </button>
+
+          <p className="chk-info">
+            <IconInfo />
+            <span>
+              <strong>No pagas nada aquí.</strong> Se abrirá WhatsApp con tu pedido listo; ahí te confirmamos stock y
+              entrega.
+            </span>
           </p>
-          <ul className="ck-trust">
-            <li>
-              <IconChat size={18} /> Te confirmamos por WhatsApp
-            </li>
-            <li>
-              <IconShield size={18} /> Fragancias auténticas y selladas
-            </li>
-            <li>
-              <IconTruck size={18} /> Envíos a todo el Perú
-            </li>
-          </ul>
-        </div>
+        </section>
       </aside>
     </form>
   );

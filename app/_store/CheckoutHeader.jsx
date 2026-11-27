@@ -1,35 +1,6 @@
 import Link from 'next/link';
-import { buildWhatsAppLink } from '@/lib/whatsapp';
-import WhatsAppIcon from '../WhatsAppIcon';
-import BrandMark from './BrandMark';
 
-const HELP_HREF = buildWhatsAppLink('Hola, estoy comprando en la web y tengo una duda.');
-
-/**
- * Cabecera del checkout y de la confirmación: sin menú, para no distraer.
- * Solo volver, el logo y la ayuda por WhatsApp.
- */
-export default function CheckoutHeader({ backHref = '/carrito', backLabel = 'Volver al carrito' }) {
-  return (
-    <header className="ck-top">
-      <div className="ck-top-row">
-        <Link href={backHref} className="ck-top-back">
-          <span aria-hidden="true">←</span> {backLabel}
-        </Link>
-        <Link href="/" className="ck-top-brand" aria-label="Alvian Perfumes, inicio">
-          <BrandMark size={28} />
-          <span>ALVIAN</span>
-        </Link>
-        <a className="ck-top-help" href={HELP_HREF} target="_blank" rel="noopener noreferrer">
-          <WhatsAppIcon width={18} height={18} aria-hidden="true" />
-          <span>
-            ¿Dudas? <b>Escríbenos</b>
-          </span>
-        </a>
-      </div>
-    </header>
-  );
-}
+// La cabecera del checkout está en app/checkout/CheckoutChrome.jsx.
 
 /** Pie corto del checkout: lo legal a la vista (Libro de Reclamaciones incluido). */
 export function CheckoutFooter({ business = {} }) {

@@ -40,10 +40,11 @@ export default async function TerminosPage() {
           </p>
           <h2>Pedidos y pagos</h2>
           <p>
-            Tu pedido queda confirmado cuando verificamos el pago (Yape, Plin o transferencia) o, en
-            el caso de pago contra entrega en Pucallpa, cuando lo coordinamos contigo por WhatsApp. Si
-            un producto se agotó después de tu pedido, te ofreceremos un cambio o la devolución total
-            de tu dinero.
+            En la web no se paga: al confirmar tu pedido se abre WhatsApp con tu pedido escrito y ahí
+            te confirmamos el stock, la entrega y la forma de pago (Yape, Plin o transferencia, o
+            contra entrega en Pucallpa). Tu pedido queda confirmado cuando nos llega tu mensaje y
+            acordamos el pago. Si un producto se agotó después de tu pedido, te ofreceremos un cambio
+            o la devolución total de tu dinero.
           </p>
           <h2>Envíos</h2>
           <p>

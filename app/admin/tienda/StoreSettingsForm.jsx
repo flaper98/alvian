@@ -47,6 +47,11 @@ export default function StoreSettingsForm({ config }) {
 
       <fieldset className="store-fields">
         <legend>Pagos</legend>
+        <p className="hint">
+          La tienda ya no cobra en la web: el cliente confirma su pedido por WhatsApp y ahí acuerdan el pago. Lo que
+          marques aquí se muestra como formas de pago en la ficha de cada perfume; tu número de Yape y tus cuentas salen
+          solo en tus comprobantes.
+        </p>
         <Check name="yapeEnabled" label="Aceptar Yape / Plin" defaultChecked={p.yapeEnabled} />
         <div className="grid-2">
           <label>
@@ -63,7 +68,7 @@ export default function StoreSettingsForm({ config }) {
         <Check
           name="cashOnDeliveryEnabled"
           label="Aceptar pago contra entrega"
-          hint="solo en los envíos marcados «En Pucallpa · contra entrega»"
+          hint="en Pucallpa"
           defaultChecked={p.cashOnDeliveryEnabled}
         />
         <Check name="transferEnabled" label="Aceptar transferencia bancaria" defaultChecked={p.transferEnabled} />
@@ -82,29 +87,14 @@ export default function StoreSettingsForm({ config }) {
         <button type="button" className="btn-secondary" onClick={() => setBanks([...banks, {}])}>
           + Agregar cuenta
         </button>
-
-        <Check
-          name="voucherRequired"
-          label="Exigir captura del comprobante al comprar"
-          hint="si lo desactivas, el cliente puede enviarla luego por WhatsApp"
-          defaultChecked={p.voucherRequired}
-        />
-        <label>
-          Instrucciones de pago
-          <textarea name="instructions" rows={2} defaultValue={p.instructions} />
-        </label>
-        <label>
-          Mensaje de agradecimiento tras la compra
-          <textarea name="thanks" rows={2} defaultValue={p.thanks} />
-        </label>
       </fieldset>
 
       <fieldset className="store-fields">
         <legend>Envíos</legend>
         <p className="hint">
-          Marca «En Pucallpa · contra entrega» en las opciones dentro de la ciudad: en esas el cliente puede elegir pagar
-          al recibir (en efectivo, Yape o Plin). En los envíos a provincia déjala sin marcar: ahí se paga antes con Yape o
-          transferencia. Para que funcione, «Aceptar pago contra entrega» debe estar activado en Pagos.
+          El checkout siempre ofrece dos entregas gratis: «Delivery en Pucallpa» y «Envío a provincia». Estas opciones
+          se muestran en la ficha de cada perfume y se informan a Google; marca «En Pucallpa» en las que son dentro de la
+          ciudad.
         </p>
         <input type="hidden" name="ship__count" value={ships.length} />
         {ships.map((ship, i) => (
@@ -120,8 +110,8 @@ export default function StoreSettingsForm({ config }) {
               placeholder="S/"
               defaultValue={ship.price}
             />
-            <label className="checkbox-row inline" title="Entrega dentro de Pucallpa: el cliente puede pagar contra entrega">
-              <input type="checkbox" name={`ship_${i}_local`} defaultChecked={ship.local} /> En Pucallpa · contra entrega
+            <label className="checkbox-row inline" title="Entrega dentro de Pucallpa">
+              <input type="checkbox" name={`ship_${i}_local`} defaultChecked={ship.local} /> En Pucallpa
             </label>
             <button type="button" className="btn-danger" onClick={() => setShips(ships.filter((_, j) => j !== i))}>
               ×

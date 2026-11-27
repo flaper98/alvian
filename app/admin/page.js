@@ -222,7 +222,7 @@ function GoalsBanner({ report }) {
 }
 
 function WebOrdersBanner({ counts }) {
-  const toAttend = ['pendiente', 'pagado', 'preparando'].reduce((n, s) => n + (counts[s] || 0), 0);
+  const toAttend = ['pendiente_whatsapp', 'pendiente', 'pagado', 'preparando'].reduce((n, s) => n + (counts[s] || 0), 0);
   if (!toAttend) return null;
   return (
     <Link href="/admin/pedidos-web" className="web-orders-banner">
@@ -230,6 +230,7 @@ function WebOrdersBanner({ counts }) {
         {toAttend} pedido{toAttend === 1 ? '' : 's'} web por atender
       </strong>
       <span>
+        {counts.pendiente_whatsapp ? `${counts.pendiente_whatsapp} esperando WhatsApp · ` : ''}
         {counts.pendiente || 0} por confirmar pago · {counts.pagado || 0} pagados ·{' '}
         {counts.preparando || 0} en preparación →
       </span>

@@ -1,28 +1,11 @@
 import { buildWhatsAppLink } from '@/lib/whatsapp';
-import { ORDER_FLOW, ORDER_STATUSES, PAYMENT_METHODS, formatMoney } from '@/lib/store-config';
+import { ORDER_FLOW, ORDER_STATUSES, PAYMENT_METHODS, formatMoney, orderFlowIndex } from '@/lib/store-config';
 import { SHALOM_TRACK_URL, SHIPMENT_STATUSES } from '@/lib/shalom';
 import WhatsAppIcon from '../WhatsAppIcon';
 import { IconTruck } from './icons';
 
-export function orderWhatsAppMessage(order) {
-  const lines = order.items.map(
-    (i) => `• ${i.quantity} x ${i.name} — ${formatMoney(i.line_total ?? i.lineTotal)}`,
-  );
-  return [
-    `Hola Alvian, acabo de hacer el pedido *${order.code}* en la web:`,
-    ...lines,
-    `Envío: ${order.shipping_name} (${Number(order.shipping_cost) > 0 ? formatMoney(order.shipping_cost) : 'gratis'})`,
-    `*Total: ${formatMoney(order.total)}*`,
-    `Pago: ${PAYMENT_METHODS[order.payment_method] || order.payment_method}`,
-    `Nombre: ${order.customer_name}`,
-    `Entrega: ${[order.address, order.district, order.province, order.department].filter(Boolean).join(', ')}`,
-    // Envío a provincia: se recoge en la agencia de Shalom (no hay dirección).
-    ...(!order.address && order.reference ? [`Agencia: ${order.reference}`] : []),
-  ].join('\n');
-}
-
 export default function OrderView({ order }) {
-  const idx = ORDER_FLOW.indexOf(order.status);
+  const idx = orderFlowIndex(order.status);
   return (
     <div className="order-box">
       <div className="order-top">

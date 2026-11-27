@@ -64,9 +64,9 @@ export default async function AdminLayout({ children }) {
 
   return (
     <div className="admin-shell admin-shell-dashboard">
-      <AdminNav role={user.role} name={user.name} pendingWebOrders={counts.pendiente || 0} />
+      <AdminNav role={user.role} name={user.name} pendingWebOrders={(counts.pendiente || 0) + (counts.pendiente_whatsapp || 0)} />
       <main className="admin-content">
-        <SectionTabs role={user.role} pendingWebOrders={counts.pendiente || 0} />
+        <SectionTabs role={user.role} pendingWebOrders={(counts.pendiente || 0) + (counts.pendiente_whatsapp || 0)} />
         {children}
         <AdminFooter />
       </main>

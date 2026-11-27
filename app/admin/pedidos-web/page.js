@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 
 const TABS = [
   ['activos', 'Por atender'],
+  ['pendiente_whatsapp', ORDER_STATUSES.pendiente_whatsapp],
   ['pendiente', ORDER_STATUSES.pendiente],
   ['pagado', ORDER_STATUSES.pagado],
   ['preparando', ORDER_STATUSES.preparando],
@@ -17,7 +18,7 @@ const TABS = [
   ['todos', 'Todos'],
 ];
 
-const ACTIVE = ['pendiente', 'pagado', 'preparando', 'enviado'];
+const ACTIVE = ['pendiente_whatsapp', 'pendiente', 'pagado', 'preparando', 'enviado'];
 
 export default async function PedidosWebPage({ searchParams }) {
   const role = await getCurrentRole();

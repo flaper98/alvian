@@ -34,10 +34,13 @@ const STATUS_MESSAGES = {
   pendiente: (o) =>
     `Hola ${o.customer_name}, recibimos tu pedido ${o.code} por ${formatMoney(o.total)}. ¿Nos confirmas el pago para despacharlo?`,
   cancelado: (o) => `Hola ${o.customer_name}, tu pedido ${o.code} fue cancelado. Cualquier duda, escríbenos.`,
+  // Hizo el pedido en la web pero el mensaje de WhatsApp no llegó.
+  pendiente_whatsapp: (o) =>
+    `Hola ${o.customer_name}, vimos tu pedido ${o.code} por ${formatMoney(o.total)} en nuestra web. ¿Te ayudamos a completarlo?`,
 };
 
 export default function WebOrderCard({ order, role }) {
-  const [open, setOpen] = useState(order.status === 'pendiente');
+  const [open, setOpen] = useState(['pendiente', 'pendiente_whatsapp'].includes(order.status));
   const [isPending, startTransition] = useTransition();
   const [actionError, setActionError] = useState('');
   const bound = updateWebOrderAction.bind(null, order.id);
@@ -142,6 +145,8 @@ export default function WebOrderCard({ order, role }) {
                     </a>
                   ) : order.payment_method === 'contraentrega' ? (
                     'Paga al recibir'
+                  ) : order.payment_method === 'whatsapp' ? (
+                    <span className="muted">Se acuerda en el chat</span>
                   ) : (
                     <span className="muted">Sin comprobante (pídelo por WhatsApp)</span>
                   )}

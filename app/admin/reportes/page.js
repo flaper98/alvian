@@ -236,7 +236,7 @@ const SALES_SERIES = [
   { key: 'profit', label: 'Ganancia', color: 'var(--series-contado)' },
 ];
 const CATEGORY_COLORS = ['var(--series-in)', 'var(--series-pandero)', 'var(--series-credito)', 'var(--series-out)'];
-const STATUS_TONES = { pendiente: 'attention', cancelado: 'critical', entregado: 'good' };
+const STATUS_TONES = { pendiente_whatsapp: 'attention', pendiente: 'attention', cancelado: 'critical', entregado: 'good' };
 
 /** "+12,5% vs. el mes anterior" (verde si sube, rojo si baja). */
 function Delta({ current, previous, label }) {

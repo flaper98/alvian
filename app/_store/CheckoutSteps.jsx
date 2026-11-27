@@ -1,12 +1,13 @@
-const STEPS = ['Carrito', 'Datos y pago', 'Confirmación'];
+// Los mismos pasos que la barra del checkout (app/checkout/CheckoutChrome.jsx).
+const STEPS = ['Carrito', 'Entrega', '¡Listo!'];
 
 /**
- * Pasos de la compra (1 Carrito · 2 Datos y pago · 3 Confirmación). `current`
- * empieza en 0. `tone="dark"` es para la banda verde del checkout.
+ * Pasos de la compra en el carrito (1 Carrito · 2 Entrega · 3 ¡Listo!).
+ * `current` empieza en 0.
  */
-export default function CheckoutSteps({ current, tone = 'light' }) {
+export default function CheckoutSteps({ current }) {
   return (
-    <ol className={`buy-steps${tone === 'dark' ? ' is-dark' : ''}`} aria-label="Pasos de la compra">
+    <ol className="buy-steps" aria-label="Pasos de la compra">
       {STEPS.map((label, i) => (
         <li
           key={label}

@@ -1,33 +1,28 @@
 import { getStoreConfig } from '@/lib/store-db';
-import CheckoutHeader, { CheckoutFooter } from '../_store/CheckoutHeader';
-import CheckoutSteps from '../_store/CheckoutSteps';
+import { DEFAULT_STORE_CONFIG } from '@/lib/store-config';
+import { CheckoutFooter } from '../_store/CheckoutHeader';
+import { CheckoutStepBar, CheckoutTop } from './CheckoutChrome';
 import CheckoutForm from './CheckoutForm';
+import './checkout.css';
 
 export const metadata = {
-  title: 'Finalizar compra',
+  title: 'Finalizar pedido',
   robots: { index: false, follow: false },
 };
 
 export const dynamic = 'force-dynamic';
 
 export default async function CheckoutPage() {
-  const config = await getStoreConfig();
+  // Solo para el pie (razón social y RUC); si la base no responde, igual se puede pedir.
+  const config = await getStoreConfig().catch(() => DEFAULT_STORE_CONFIG);
   return (
-    <>
-      <CheckoutHeader backHref="/carrito" backLabel="Volver al carrito" />
-      <main className="ck-page">
-        <div className="ck-band">
-          <div className="ck-wrap">
-            <h1>Finalizar compra</h1>
-            <span className="ck-band-bar" aria-hidden="true" />
-            <CheckoutSteps current={1} tone="dark" />
-          </div>
-        </div>
-        <div className="ck-wrap ck-body">
-          <CheckoutForm config={config} />
-        </div>
+    <div className="chk-root">
+      <CheckoutTop />
+      <main className="chk-main">
+        <CheckoutStepBar current={1} />
+        <CheckoutForm />
       </main>
       <CheckoutFooter business={config.business} />
-    </>
+    </div>
   );
 }

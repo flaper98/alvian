@@ -34,8 +34,9 @@ export default async function PrivacidadPage() {
           </p>
           <h2>Qué datos usamos</h2>
           <p>
-            Nombre, celular, correo, documento y dirección de entrega que ingresas al comprar, y la
-            captura de tu pago si la subes.
+            Tu nombre, tu celular y el destino de entrega que ingresas al hacer tu pedido, y los datos
+            que nos compartas por WhatsApp para coordinar el pago y la entrega (por ejemplo, tu
+            dirección o tu DNI para el envío).
           </p>
           <h2>Para qué</h2>
           <p>
