@@ -1250,10 +1250,17 @@ button {
 
 /* ---------- Admin ---------- */
 
+/* El panel va en blanco: fondo y tarjetas. El crema (--cream) queda solo para
+   acentos como las cabeceras de tablas. */
 .admin-shell {
+  --cream-soft: #fff;
   min-height: 100vh;
-  background: var(--cream);
+  background: #fff;
   padding: 2rem 1.1rem 4rem;
+}
+
+body:has(.admin-shell) {
+  background: #fff;
 }
 
 .admin-login-form {
@@ -1432,9 +1439,10 @@ button {
   max-width: 100vw;
   background: linear-gradient(180deg, var(--green-800) 0%, #1a3d33 100%);
   border-right: 1px solid rgba(247, 243, 230, 0.12);
-  box-shadow: 16px 0 48px rgba(0, 0, 0, 0.3);
   transform: translateX(-100%);
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s;
   z-index: 60;
   display: flex;
   flex-direction: column;
@@ -1443,8 +1451,10 @@ button {
   box-sizing: border-box;
 }
 
+/* La sombra solo con el menú abierto: cerrado, asomaba gris en el borde izquierdo. */
 .admin-nav-panel.open {
   transform: translateX(0);
+  box-shadow: 16px 0 48px rgba(0, 0, 0, 0.3);
 }
 
 .admin-nav-panel ul {
