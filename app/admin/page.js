@@ -303,9 +303,9 @@ function PanderoProgress({ groups }) {
         })}
       </ul>
       <p className="hint">
-        Cada cuota que marcas como &quot;Pagando&quot; ya cuenta en &quot;Entró&quot;. Al entregar el
-        perfume, la barra vuelve a cero para el siguiente número; la venta del perfume no se vuelve a
-        sumar porque es el mismo dinero de las cuotas.
+        Cada cuota que marcas como pagada (también las adelantadas) ya cuenta en &quot;Entró&quot;. Al
+        cerrar la semana, la barra vuelve a empezar para el siguiente número (quien pagó adelantado ya
+        sale pagado); la venta del perfume no se vuelve a sumar porque es el mismo dinero de las cuotas.
       </p>
     </div>
   );

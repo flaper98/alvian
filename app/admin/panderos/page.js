@@ -29,7 +29,8 @@ export default async function PanderosPage() {
 
   const today = new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
   const pending = groups.flatMap((g) => g.entries.filter((e) => !e.fulfilled).map((e) => ({ ...e, groupName: g.name })));
-  const active = groups.filter((g) => g.entries.some((e) => !e.fulfilled));
+  // Activo mientras le queden semanas por cerrar (aunque ya se hayan entregado perfumes adelantados).
+  const active = groups.filter((g) => g.entries.some((e) => !e.round_recorded));
   const dueToday = pending.filter((e) => isoDay(e.turn_date) <= today);
   const intervals = [...new Set(active.map((g) => g.interval_days))];
 

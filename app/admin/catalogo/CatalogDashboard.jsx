@@ -7,8 +7,9 @@ import { SubmitButton, ImageField, VideoField, StoreFields } from './AddPerfumeF
 import BulkDescriptionModal from './BulkDescriptionModal';
 import PerfumeFormModal from './PerfumeFormModal';
 import PurchaseCost from '../PurchaseCost';
+import { WAREHOUSE_NAME, compactDay, inventorySheet, limaDay } from '@/lib/boutique.mjs';
 
-function EditPerfumeForm({ perfume, cost, onCancel, onSaved }) {
+function EditPerfumeForm({ perfume, cost, place, sedeNames, onCancel, onSaved }) {
   const boundAction = editPerfumeAction.bind(null, perfume.id);
   const [state, formAction] = useActionState(boundAction, { error: null });
 
@@ -32,12 +33,22 @@ function EditPerfumeForm({ perfume, cost, onCancel, onSaved }) {
         <PurchaseCost cost={cost} />
       </div>
       <label>
-        Stock
+        Stock en el almacén ({WAREHOUSE_NAME})
         <input name="stock" type="number" min="0" step="1" defaultValue={perfume.stock} required />
         <span className="hint">
           Úsalo solo para corregir errores de conteo. Si un perfume se rompió, se perdió o lo
           regalaste, regístralo en Gastos y retiros → Pérdidas para que reste de tu ganancia.
         </span>
+        {place?.boutique > 0 ? (
+          <span className="hint">
+            Además hay en la boutique:{' '}
+            {sedeNames
+              .map((name, i) => (place.sedes[i] > 0 ? `${name} ${place.sedes[i]}` : null))
+              .filter(Boolean)
+              .join(' · ')}
+            . Eso no se cambia aquí: se mueve en Ventas → Boutique.
+          </span>
+        ) : null}
       </label>
       <label>
         Categoría
@@ -66,20 +77,27 @@ function EditPerfumeForm({ perfume, cost, onCancel, onSaved }) {
   );
 }
 
-function EditPerfumeModal({ perfume, cost, onClose }) {
+function EditPerfumeModal({ perfume, cost, place, sedeNames, onClose }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-dialog" onClick={(event) => event.stopPropagation()}>
         <button type="button" className="modal-close" aria-label="Cerrar" onClick={onClose}>
           ×
         </button>
-        <EditPerfumeForm perfume={perfume} cost={cost} onCancel={onClose} onSaved={onClose} />
+        <EditPerfumeForm
+          perfume={perfume}
+          cost={cost}
+          place={place}
+          sedeNames={sedeNames}
+          onCancel={onClose}
+          onSaved={onClose}
+        />
       </div>
     </div>
   );
 }
 
-function PerfumeTableRow({ perfume, cost }) {
+function PerfumeTableRow({ perfume, cost, place, sedeNames }) {
   const [editing, setEditing] = useState(false);
   const [isPending, startTransition] = useTransition();
   const lowStock = Number(perfume.stock) <= 3;
@@ -129,8 +147,16 @@ function PerfumeTableRow({ perfume, cost }) {
         <td className="perfume-table-price-cell" data-label="Compra">
           <PurchaseCost cost={cost} compact />
         </td>
-        <td className={`perfume-table-stock-cell${lowStock ? ' text-critical' : ''}`} data-label="Stock">
-          {perfume.stock}
+        <td className={`perfume-table-stock-cell${lowStock ? ' text-critical' : ''}`} data-label="Almacén">
+          {place.warehouse}
+        </td>
+        {sedeNames.map((name, i) => (
+          <td key={name} className="perfume-table-stock-cell" data-label={name}>
+            {place.sedes[i] > 0 ? place.sedes[i] : <span className="stock-none">—</span>}
+          </td>
+        ))}
+        <td className="perfume-table-stock-cell stock-total-cell" data-label="Total">
+          {place.total}
         </td>
         <td className="perfume-table-stock-cell" data-label="Registrado">
           {perfume.created_at ? (
@@ -150,7 +176,9 @@ function PerfumeTableRow({ perfume, cost }) {
           </button>
         </td>
       </tr>
-      {editing ? <EditPerfumeModal perfume={perfume} cost={cost} onClose={() => setEditing(false)} /> : null}
+      {editing ? (
+        <EditPerfumeModal perfume={perfume} cost={cost} place={place} sedeNames={sedeNames} onClose={() => setEditing(false)} />
+      ) : null}
     </>
   );
 }
@@ -164,19 +192,75 @@ const dateTimeFmt = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long', timeSt
 // Los perfumes agregados desde Proveedores llegan sin foto y no salen en la tienda hasta tenerla.
 const hasImage = (perfume) => Boolean(String(perfume.image_url || '').trim());
 
-const FILTERS = [
+// Filtros de stock: «Con stock» y «Sin stock» miran todos los lugares; además
+// uno por lugar (almacén y cada sede) para ver qué hay en cada uno.
+const FILTERS_BEFORE = [
   { value: 'all', label: 'Todos' },
-  { value: 'in-stock', label: 'Con stock' },
-  { value: 'out-of-stock', label: 'Sin stock' },
-  { value: 'pending-price', label: 'Pendiente de compra' },
-  { value: 'no-category', label: 'Sin categoría' },
-  { value: 'no-image', label: 'Sin imagen' },
+  { value: 'in-stock', label: 'Con stock', test: (p, place) => place.total > 0 },
+];
+const FILTERS_AFTER = [
+  { value: 'out-of-stock', label: 'Sin stock', test: (p, place) => place.total <= 0 },
+  { value: 'pending-price', label: 'Pendiente de compra', test: (p) => Number(p.price) === 0 },
+  { value: 'no-category', label: 'Sin categoría', test: (p) => !p.category },
+  { value: 'no-image', label: 'Sin imagen', test: (p) => !hasImage(p) },
 ];
 
-export default function CatalogDashboard({ perfumes, costs = {}, prefillName, initialFilter = 'all' }) {
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/** Cuánto hay en cada lugar: el almacén, cada sede y el total. */
+function PlacesSummary({ places, total }) {
+  return (
+    <div className="kpi-grid catalog-places">
+      {places.map((place, i) => (
+        <div key={place.name} className="kpi-tile">
+          <span className="kpi-label">{i === 0 ? `${place.name} · almacén` : place.name}</span>
+          <strong className="kpi-value">{plural(place.units, 'unidad', 'unidades')}</strong>
+          <span className="kpi-sub">{plural(place.perfumes, 'perfume distinto', 'perfumes distintos')}</span>
+        </div>
+      ))}
+      <div className="kpi-tile kpi-tile-good">
+        <span className="kpi-label">Total</span>
+        <strong className="kpi-value">{plural(total.units, 'unidad', 'unidades')}</strong>
+        <span className="kpi-sub">
+          {places.length > 1
+            ? `${plural(places.slice(1).reduce((n, p) => n + p.units, 0), 'unidad', 'unidades')} en la boutique`
+            : plural(total.perfumes, 'perfume distinto', 'perfumes distintos')}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+const EMPTY_INVENTORY = { places: [{ name: WAREHOUSE_NAME, units: 0, perfumes: 0 }], total: { units: 0, perfumes: 0 }, items: [] };
+
+export default function CatalogDashboard({ perfumes, costs = {}, inventory = EMPTY_INVENTORY, prefillName, initialFilter = 'all' }) {
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState(initialFilter === 'no-image' ? 'recent' : 'name');
   const [filterBy, setFilterBy] = useState(initialFilter);
+  const [excelError, setExcelError] = useState(null);
+  const [savingExcel, startSavingExcel] = useTransition();
+
+  const sedeNames = useMemo(() => inventory.places.slice(1).map((place) => place.name), [inventory]);
+  // Dónde está cada perfume (si faltara, todo su stock está en el almacén).
+  const placeOf = useMemo(() => {
+    const byId = new Map(inventory.items.map((item) => [item.id, item]));
+    return (perfume) => {
+      const found = byId.get(perfume.id);
+      if (found) return found;
+      const stock = Number(perfume.stock) || 0;
+      return { id: perfume.id, warehouse: stock, sedes: sedeNames.map(() => 0), boutique: 0, total: stock, code: null };
+    };
+  }, [inventory, sedeNames]);
+
+  const filters = useMemo(
+    () => [
+      ...FILTERS_BEFORE,
+      { value: 'place-0', label: 'En el almacén', test: (p, place) => place.warehouse > 0 },
+      ...sedeNames.map((name, i) => ({ value: `place-${i + 1}`, label: `En ${name}`, test: (p, place) => place.sedes[i] > 0 })),
+      ...FILTERS_AFTER,
+    ],
+    [sedeNames],
+  );
 
   const searched = useMemo(() => {
     return search.trim()
@@ -185,35 +269,46 @@ export default function CatalogDashboard({ perfumes, costs = {}, prefillName, in
   }, [perfumes, search]);
 
   const filterCounts = useMemo(
-    () => ({
-      all: searched.length,
-      'in-stock': searched.filter((p) => Number(p.stock) > 0).length,
-      'out-of-stock': searched.filter((p) => Number(p.stock) === 0).length,
-      'pending-price': searched.filter((p) => Number(p.price) === 0).length,
-      'no-category': searched.filter((p) => !p.category).length,
-      'no-image': searched.filter((p) => !hasImage(p)).length,
-    }),
-    [searched],
+    () =>
+      Object.fromEntries(
+        filters.map((filter) => [
+          filter.value,
+          filter.test ? searched.filter((p) => filter.test(p, placeOf(p))).length : searched.length,
+        ]),
+      ),
+    [searched, filters, placeOf],
   );
 
   const rows = useMemo(() => {
-    const filtered = searched.filter((perfume) => {
-      if (filterBy === 'in-stock') return Number(perfume.stock) > 0;
-      if (filterBy === 'out-of-stock') return Number(perfume.stock) === 0;
-      if (filterBy === 'pending-price') return Number(perfume.price) === 0;
-      if (filterBy === 'no-category') return !perfume.category;
-      if (filterBy === 'no-image') return !hasImage(perfume);
-      return true;
-    });
+    const active = filters.find((filter) => filter.value === filterBy);
+    const filtered = active?.test ? searched.filter((perfume) => active.test(perfume, placeOf(perfume))) : searched;
 
     return [...filtered].sort((a, b) => {
-      if (sortBy === 'stock') return Number(b.stock) - Number(a.stock);
+      if (sortBy === 'stock') return placeOf(b).total - placeOf(a).total || placeOf(b).warehouse - placeOf(a).warehouse;
       if (sortBy === 'price') return Number(b.price) - Number(a.price);
       if (sortBy === 'recent') return new Date(b.created_at) - new Date(a.created_at);
       if (sortBy === 'oldest') return new Date(a.created_at) - new Date(b.created_at);
       return a.name.localeCompare(b.name);
     });
-  }, [searched, filterBy, sortBy]);
+  }, [searched, filters, filterBy, sortBy, placeOf]);
+
+  // Excel con lo que se ve en la lista (respeta la búsqueda y el filtro).
+  function downloadExcel() {
+    setExcelError(null);
+    startSavingExcel(async () => {
+      try {
+        // La librería se carga solo al descargar: no pesa en el resto del panel.
+        const { default: writeExcelFile } = await import('write-excel-file/browser');
+        const sheetRows = rows.map((perfume) => ({ ...placeOf(perfume), name: perfume.name }));
+        const { data, columns } = inventorySheet(sheetRows, inventory.places.map((place) => place.name));
+        await writeExcelFile(data, { sheet: 'Inventario', columns }).toFile(
+          `Inventario_Alvian_${compactDay(limaDay(new Date()))}.xlsx`,
+        );
+      } catch (err) {
+        setExcelError(`No se pudo crear el Excel: ${err.message}`);
+      }
+    });
+  }
 
   return (
     <div className="admin-dashboard">
@@ -224,6 +319,8 @@ export default function CatalogDashboard({ perfumes, costs = {}, prefillName, in
           <PerfumeFormModal prefillName={prefillName} />
         </div>
       </div>
+
+      <PlacesSummary places={inventory.places} total={inventory.total} />
 
       {perfumes.length === 0 ? (
         <p>Todavía no hay perfumes. Agrega el primero arriba.</p>
@@ -246,10 +343,14 @@ export default function CatalogDashboard({ perfumes, costs = {}, prefillName, in
             <span className="list-count">
               {rows.length} de {perfumes.length} perfume{perfumes.length === 1 ? '' : 's'}
             </span>
+            <button type="button" className="btn-secondary" onClick={downloadExcel} disabled={!rows.length || savingExcel}>
+              {savingExcel ? 'Creando…' : 'Descargar Excel'}
+            </button>
           </div>
+          {excelError ? <p className="form-error">{excelError}</p> : null}
 
           <div className="filter-chips">
-            {FILTERS.map((filter) => (
+            {filters.map((filter) => (
               <button
                 key={filter.value}
                 type="button"
@@ -276,14 +377,28 @@ export default function CatalogDashboard({ perfumes, costs = {}, prefillName, in
                     <th scope="col">Nombre</th>
                     <th scope="col">Precio</th>
                     <th scope="col">Compra</th>
-                    <th scope="col">Stock</th>
+                    <th scope="col" title={`Tu almacén: ${WAREHOUSE_NAME}`}>
+                      Almacén
+                    </th>
+                    {sedeNames.map((name) => (
+                      <th key={name} scope="col" title={`Sede de la boutique: ${name}`}>
+                        {name}
+                      </th>
+                    ))}
+                    <th scope="col">Total</th>
                     <th scope="col">Registrado</th>
                     <th scope="col">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((perfume) => (
-                    <PerfumeTableRow key={perfume.id} perfume={perfume} cost={costs[perfume.id]} />
+                    <PerfumeTableRow
+                      key={perfume.id}
+                      perfume={perfume}
+                      cost={costs[perfume.id]}
+                      place={placeOf(perfume)}
+                      sedeNames={sedeNames}
+                    />
                   ))}
                 </tbody>
               </table>

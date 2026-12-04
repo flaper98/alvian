@@ -5,14 +5,17 @@ import { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
 import {
   addPanderoEntryAction,
-  setPanderoEntryFulfilledAction,
-  setPanderoEntryPayingAction,
+  closePanderoWeekAction,
+  deliverPanderoEntryAction,
+  setPanderoEntryPaidAheadAction,
   undoPanderoDeliveryAction,
   deletePanderoEntryAction,
   deletePanderoGroupAction,
 } from '@/lib/actions';
 import { PANDERO_CUOTA_AMOUNT } from '@/lib/pandero';
+import { canUndoDelivery, currentNumber, maxPaidAhead, openNumbers, paidThrough } from '@/lib/pandero-turns.mjs';
 import EditPanderoEntryModal from './EditPanderoEntryModal';
+import PanderoPaidAheadModal from './PanderoPaidAheadModal';
 import PanderoRoundPaymentsModal from './PanderoRoundPaymentsModal';
 
 // start_date y turn_date son fechas puras (sin hora) que vienen de Postgres
@@ -120,30 +123,44 @@ function RowMenu({ items }) {
   );
 }
 
-function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume, canUndo }) {
+function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume }) {
   const [isPending, startTransition] = useTransition();
   const [editing, setEditing] = useState(false);
   const [showPayments, setShowPayments] = useState(false);
+  const [showPaidAhead, setShowPaidAhead] = useState(false);
   const turnIso = isoDay(entry.turn_date);
   const isToday = !entry.fulfilled && turnIso <= today;
   const need = pendingByPerfume[entry.perfume_id]?.count || 0;
   const stock = Number(entry.perfume_stock);
   const short = !entry.fulfilled && need > stock;
+  // Cuotas que pagó y todavía no se usaron (esta semana + adelantadas).
+  const paid = Number(entry.paid_ahead) || 0;
+  const weeksLeft = maxPaidAhead(groupEntries);
+  const paidUntil = paid > 1 ? paidThrough(groupEntries, paid) : null;
+  const closesWeek = currentNumber(groupEntries)?.id === entry.id;
+  const early = !entry.fulfilled && !entry.round_recorded && !closesWeek;
+  const deliveredEarly = entry.fulfilled && !entry.round_recorded;
 
   function deliver() {
     const ok = window.confirm(
-      `¿Ya entregaste ${entry.perfume_name} a ${entry.customer_name}?\n\nSe descuenta 1 del stock, se registra la venta y se cierran los pagos de esta semana.`,
+      early
+        ? `¿Entregar ${entry.perfume_name} a ${entry.customer_name} por adelantado?\n\nSu número (${entry.position}) le toca el ${formatDateOnly(entry.turn_date)}. Se descuenta 1 del stock y se registra la venta, pero su número no se mueve y las cuotas de esta semana siguen abiertas.`
+        : closesWeek
+          ? `¿Ya entregaste ${entry.perfume_name} a ${entry.customer_name}?\n\nSe descuenta 1 del stock, se registra la venta y se cierran los pagos de esta semana.`
+          : `¿Ya entregaste ${entry.perfume_name} a ${entry.customer_name}?`,
     );
     if (!ok) return;
     startTransition(async () => {
-      const result = await setPanderoEntryFulfilledAction(entry.id, true);
+      const result = await deliverPanderoEntryAction(entry.id);
       if (result?.error) alert(result.error);
     });
   }
 
   function undo() {
     const ok = window.confirm(
-      `¿Deshacer la entrega a ${entry.customer_name}?\n\nEl perfume vuelve al stock, se borra la venta y quienes pagaron esa semana vuelven a «Pagando».`,
+      entry.round_recorded
+        ? `¿Deshacer la entrega a ${entry.customer_name}?\n\nEl perfume vuelve al stock, se borra la venta y quienes pagaron esa semana recuperan su cuota.`
+        : `¿Deshacer la entrega adelantada a ${entry.customer_name}?\n\nEl perfume vuelve al stock y se borra la venta. Su número sigue igual.`,
     );
     if (!ok) return;
     startTransition(async () => {
@@ -152,9 +169,16 @@ function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume, canU
     });
   }
 
+  // Tocar la cuota: pagó / sin pagar esta semana. Si pagó varias, se abre el
+  // detalle para cambiar cuántas (así no se borran las adelantadas sin querer).
   function togglePaying() {
+    if (paid > 1) {
+      setShowPaidAhead(true);
+      return;
+    }
     startTransition(async () => {
-      await setPanderoEntryPayingAction(entry.id, !entry.paying);
+      const result = await setPanderoEntryPaidAheadAction(entry.id, paid ? 0 : 1);
+      if (result?.error) alert(result.error);
     });
   }
 
@@ -166,12 +190,13 @@ function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume, canU
   }
 
   const menu = [{ label: 'Editar', onClick: () => setEditing(true) }];
-  if (entry.fulfilled) menu.unshift({ label: 'Ver pagos de esa semana', onClick: () => setShowPayments(true) });
-  if (entry.round_recorded && canUndo) menu.push({ label: 'Deshacer entrega', onClick: undo });
+  if (weeksLeft > 0) menu.unshift({ label: 'Pagó adelantado…', onClick: () => setShowPaidAhead(true) });
+  if (entry.round_recorded) menu.unshift({ label: 'Ver pagos de esa semana', onClick: () => setShowPayments(true) });
+  if (canUndoDelivery(entry, groupEntries)) menu.push({ label: 'Deshacer entrega', onClick: undo });
   menu.push({ label: 'Quitar del pandero', onClick: handleDelete, danger: true });
 
   return (
-    <li className={`pandero-row${entry.fulfilled ? ' is-done' : ''}${isPending ? ' is-busy' : ''}`}>
+    <li className={`pandero-row${entry.round_recorded ? ' is-done' : ''}${isPending ? ' is-busy' : ''}`}>
       <span className="pandero-turn">{entry.position}</span>
       <div className="pandero-who">
         <strong>
@@ -185,33 +210,52 @@ function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume, canU
             {short ? ` · necesitas ${need}` : ''}
           </small>
         ) : null}
+        {paidUntil ? (
+          <small className="pandero-ahead">
+            Pagó adelantado: {paid} cuotas, hasta el número {paidUntil.position} ({formatDateOnly(paidUntil.turn_date)})
+          </small>
+        ) : null}
       </div>
       <div className="pandero-date">
-        <small>{entry.fulfilled ? 'Le tocó' : 'Le toca'}</small>
+        <small>{entry.round_recorded ? 'Le tocó' : 'Le toca'}</small>
         <strong>{formatDateOnly(entry.turn_date)}</strong>
-        {!entry.fulfilled ? <small>{relativeDay(turnIso, today)}</small> : null}
+        {!entry.round_recorded ? <small>{relativeDay(turnIso, today)}</small> : null}
       </div>
       <div className="pandero-actions">
         {/* Todos pagan su cuota cada semana, también los que ya recibieron su perfume. */}
-        <button
-          type="button"
-          className={`pandero-pill${entry.paying ? ' is-ok' : ' is-wait'}`}
-          onClick={togglePaying}
-          disabled={isPending}
-          title={entry.paying ? 'Tocar para marcar sin pagar' : 'Tocar cuando pague su cuota de esta semana'}
-        >
-          <i aria-hidden="true" />
-          Cuota: <b>{entry.paying ? `Pagó S/ ${PANDERO_CUOTA_AMOUNT}` : 'Sin pagar'}</b>
-        </button>
+        {weeksLeft > 0 ? (
+          <button
+            type="button"
+            className={`pandero-pill${paid ? ' is-ok' : ' is-wait'}`}
+            onClick={togglePaying}
+            disabled={isPending}
+            title={
+              paid > 1
+                ? 'Tocar para cambiar cuántas cuotas pagó'
+                : paid
+                  ? 'Tocar para marcar sin pagar'
+                  : 'Tocar cuando pague su cuota de esta semana'
+            }
+          >
+            <i aria-hidden="true" />
+            Cuota: <b>{paid > 1 ? `Pagó ${paid} cuotas` : paid ? `Pagó S/ ${PANDERO_CUOTA_AMOUNT}` : 'Sin pagar'}</b>
+          </button>
+        ) : null}
         {!entry.fulfilled ? (
-          <button type="button" className="pandero-pill" onClick={deliver} disabled={isPending} title="Tocar cuando le entregues el perfume">
+          <button
+            type="button"
+            className="pandero-pill"
+            onClick={deliver}
+            disabled={isPending}
+            title={early ? 'Tocar si le entregas el perfume antes de su semana' : 'Tocar cuando le entregues el perfume'}
+          >
             <i aria-hidden="true" />
             Entrega: <b>Pendiente</b>
           </button>
         ) : (
-          <span className="pandero-pill is-done">
+          <span className={`pandero-pill is-done${deliveredEarly ? ' is-early' : ''}`}>
             <i aria-hidden="true" />
-            Entregado
+            {deliveredEarly ? 'Entregado adelantado' : 'Entregado'}
           </span>
         )}
         <RowMenu items={menu} />
@@ -222,25 +266,44 @@ function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume, canU
       {showPayments ? (
         <PanderoRoundPaymentsModal entry={entry} groupEntries={groupEntries} onClose={() => setShowPayments(false)} />
       ) : null}
+      {showPaidAhead ? (
+        <PanderoPaidAheadModal entry={entry} groupEntries={groupEntries} onClose={() => setShowPaidAhead(false)} />
+      ) : null}
     </li>
   );
 }
 
 /**
- * Cuotas de la semana en curso: cuántos ya pagaron y quiénes faltan. Al marcar
- * la entrega del turno, esta lista se guarda (⋯ → Ver pagos) y empieza otra semana.
+ * Cuotas de la semana en curso: cuántos ya pagaron y quiénes faltan. Al cerrar
+ * la semana (entregando el perfume de ese número, o con «Cerrar semana» si ya
+ * se entregó adelantado) esta lista se guarda (⋯ → Ver pagos) y empieza otra.
  */
-function WeekPayments({ entries, next }) {
-  const paid = entries.filter((e) => e.paying);
-  const missing = entries.filter((e) => !e.paying);
+function WeekPayments({ entries, current, groupId }) {
+  const [isPending, startTransition] = useTransition();
+  const paid = entries.filter((e) => Number(e.paid_ahead) > 0);
+  const missing = entries.filter((e) => !(Number(e.paid_ahead) > 0));
+  const ahead = entries.filter((e) => Number(e.paid_ahead) > 1).length;
   const expected = entries.length * PANDERO_CUOTA_AMOUNT;
   const collected = paid.length * PANDERO_CUOTA_AMOUNT;
   const complete = missing.length === 0;
+  const after = openNumbers(entries)[1];
+
+  function closeWeek() {
+    const ok = window.confirm(
+      `¿Cerrar la semana del número ${current.position}?\n\nPagaron ${paid.length} de ${entries.length}. Se guarda quiénes pagaron${after ? ` y empieza la semana del número ${after.position} (${after.customer_name})` : ''}.`,
+    );
+    if (!ok) return;
+    startTransition(async () => {
+      const result = await closePanderoWeekAction(groupId);
+      if (result?.error) alert(result.error);
+    });
+  }
+
   return (
     <div className={`pandero-week${complete ? ' is-complete' : ''}`}>
       <div className="pandero-week-head">
         <strong>
-          Cuotas de esta semana · turno #{next.position} {next.customer_name}
+          Cuotas de esta semana · número {current.position} {current.customer_name}
         </strong>
         <span>
           Pagaron <b>{paid.length} de {entries.length}</b> · S/ {collected} de S/ {expected}
@@ -251,9 +314,23 @@ function WeekPayments({ entries, next }) {
       </div>
       <p>
         {complete
-          ? '¡Todos pagaron! Ya puedes entregar el perfume de esta semana.'
+          ? current.fulfilled
+            ? '¡Todos pagaron!'
+            : '¡Todos pagaron! Ya puedes entregar el perfume de esta semana.'
           : `Faltan: ${missing.map((e) => e.customer_name).join(', ')}`}
+        {ahead ? ` · ${ahead} ${ahead === 1 ? 'tiene' : 'tienen'} cuotas adelantadas` : ''}
       </p>
+      {current.fulfilled ? (
+        <div className="pandero-week-close">
+          <p>
+            A {current.customer_name} ya se le entregó su perfume adelantado. Cuando cobres las cuotas de esta semana,
+            ciérrala para pasar al número siguiente.
+          </p>
+          <button type="button" className="btn-primary" onClick={closeWeek} disabled={isPending}>
+            {isPending ? 'Cerrando…' : `Cerrar semana del número ${current.position}`}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -261,12 +338,13 @@ function WeekPayments({ entries, next }) {
 export default function PanderoGroupCard({ group, perfumes, today, pendingByPerfume }) {
   const [isPending, startTransition] = useTransition();
   const entries = group.entries;
+  // Números por cerrar (en orden; el primero es el de esta semana) y ya cerrados.
+  const open = openNumbers(entries);
+  const closed = entries.filter((e) => e.round_recorded);
+  const current = open[0];
   const delivered = entries.filter((e) => e.fulfilled);
-  const pendingEntries = entries.filter((e) => !e.fulfilled);
-  const next = pendingEntries[0];
+  const deliveredEarly = open.filter((e) => e.fulfilled).length;
   const percent = entries.length ? Math.round((delivered.length / entries.length) * 100) : 0;
-  // Solo se puede deshacer la última entrega registrada del grupo.
-  const lastRecorded = Math.max(0, ...entries.filter((e) => e.round_recorded).map((e) => e.position));
   const nextPosition = Math.max(0, ...entries.map((e) => e.position)) + 1;
 
   function handleDeleteGroup() {
@@ -282,7 +360,6 @@ export default function PanderoGroupCard({ group, perfumes, today, pendingByPerf
     groupEntries: entries,
     today,
     pendingByPerfume,
-    canUndo: entry.position === lastRecorded,
   });
 
   return (
@@ -301,10 +378,11 @@ export default function PanderoGroupCard({ group, perfumes, today, pendingByPerf
         <div className="pandero-progress-meta">
           <span>
             {delivered.length} de {entries.length} entregados
+            {deliveredEarly ? ` (${deliveredEarly} adelantado${deliveredEarly === 1 ? '' : 's'})` : ''}
           </span>
           <span>
-            {next
-              ? `Próximo turno: #${next.position} ${next.customer_name} · ${relativeDay(isoDay(next.turn_date), today).toLowerCase()}`
+            {current
+              ? `Esta semana: número ${current.position} ${current.customer_name} · ${relativeDay(isoDay(current.turn_date), today).toLowerCase()}`
               : entries.length
                 ? '¡Pandero completo!'
                 : 'Sin participantes'}
@@ -312,21 +390,21 @@ export default function PanderoGroupCard({ group, perfumes, today, pendingByPerf
         </div>
       </div>
 
-      {next ? <WeekPayments entries={entries} next={next} /> : null}
+      {current ? <WeekPayments entries={entries} current={current} groupId={group.id} /> : null}
 
-      {pendingEntries.length ? (
+      {open.length ? (
         <ul className="pandero-rows">
-          {pendingEntries.map((entry) => (
+          {open.map((entry) => (
             <EntryRow key={entry.id} {...rowProps(entry)} />
           ))}
         </ul>
       ) : null}
 
-      {delivered.length ? (
-        <details className="pandero-delivered" open={pendingEntries.length === 0}>
-          <summary>Ya entregados ({delivered.length})</summary>
+      {closed.length ? (
+        <details className="pandero-delivered" open={open.length === 0}>
+          <summary>Ya entregados ({closed.length})</summary>
           <ul className="pandero-rows">
-            {[...delivered].reverse().map((entry) => (
+            {[...closed].sort((a, b) => b.position - a.position).map((entry) => (
               <EntryRow key={entry.id} {...rowProps(entry)} />
             ))}
           </ul>

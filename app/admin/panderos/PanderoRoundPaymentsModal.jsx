@@ -43,13 +43,6 @@ function RoundPaymentsForm({ entry, groupEntries, onClose }) {
         Le tocó a <strong>{entry.customer_name}</strong> ({entry.perfume_name}). Marca quiénes pagaron su
         cuota de S/ {PANDERO_CUOTA_AMOUNT.toFixed(2)} en este número.
       </p>
-      {!entry.round_recorded ? (
-        <p className="hint">
-          Este número se entregó antes de que existiera el historial, por eso no hay quiénes pagaron
-          guardado. Marca a los que pagaron y guarda: lo que ya estaba sumado en el Resumen no se duplica.
-        </p>
-      ) : null}
-
       <div className="round-payers-list">
         {groupEntries.map((participant) => (
           <label key={participant.id} className="checkbox-field">

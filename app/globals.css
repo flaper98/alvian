@@ -3599,6 +3599,21 @@ select:focus {
   white-space: nowrap;
 }
 
+/* Catálogo: stock por lugar (almacén, cada sede de la boutique y total) */
+.perfume-table-stock-cell .stock-none {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.perfume-table-stock-cell.stock-total-cell {
+  color: var(--green-900);
+  font-weight: 700;
+}
+
+.catalog-places {
+  margin-bottom: 1rem;
+}
+
 .perfume-table-actions-cell {
   display: flex;
   gap: 0.5rem;
@@ -8421,6 +8436,58 @@ select:focus {
 
 .pandero-pill.is-done {
   cursor: default;
+}
+
+/* Entregado antes de su semana: su número sigue abierto. */
+.pandero-pill.is-early {
+  border-style: dashed;
+}
+
+.pandero-who small.pandero-ahead {
+  color: var(--status-good);
+}
+
+/* Semana cuyo perfume ya se entregó adelantado: se cierra a mano. */
+.pandero-week-close {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.pandero-week-close p {
+  flex: 1 1 16rem;
+}
+
+/* Cuotas pagadas: − número + */
+.pandero-stepper {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  max-width: 14rem;
+}
+
+.pandero-stepper input {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.pandero-stepper button {
+  min-width: 2.75rem;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.pandero-stepper-note {
+  margin: 0;
+  font-weight: 600;
+  color: var(--green-900);
 }
 
 .pandero-menu {
