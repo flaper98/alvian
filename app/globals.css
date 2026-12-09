@@ -3624,6 +3624,18 @@ select:focus {
   margin-bottom: 1rem;
 }
 
+/* Editar perfume: los últimos cambios de stock hechos a mano. */
+.stock-history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.stock-history-item {
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--border);
+}
+
 .perfume-table-actions-cell {
   display: flex;
   gap: 0.5rem;

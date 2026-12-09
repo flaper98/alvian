@@ -9,9 +9,30 @@ import PerfumeFormModal from './PerfumeFormModal';
 import PurchaseCost from '../PurchaseCost';
 import { WAREHOUSE_NAME, compactDay, inventorySheet, limaDay } from '@/lib/boutique.mjs';
 
-function EditPerfumeForm({ perfume, cost, place, sedeNames, onCancel, onSaved }) {
+/** Los últimos cambios de stock hechos a mano en este perfume. */
+function StockHistory({ adjustments }) {
+  if (!adjustments?.length) return null;
+  return (
+    <span className="hint stock-history">
+      Cambios a mano:
+      {adjustments.map((a) => (
+        <span key={a.id} className="stock-history-item">
+          {dateTimeFmt.format(new Date(a.created_at))} · {a.user_name || 'Sin nombre'} · {a.old_stock} → {a.new_stock}
+          {a.note ? ` · ${a.note}` : ''}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function EditPerfumeForm({ perfume, cost, place, sedeNames, adjustments, onCancel, onSaved }) {
   const boundAction = editPerfumeAction.bind(null, perfume.id);
   const [state, formAction] = useActionState(boundAction, { error: null });
+  // El stock que se mostraba al abrir: al guardar se compara con el de ahora,
+  // así una venta de mientras no se borra.
+  const [shownStock] = useState(String(perfume.stock));
+  const [stock, setStock] = useState(shownStock);
+  const stockChanged = stock.trim() !== '' && Number(stock) !== Number(shownStock);
 
   useEffect(() => {
     if (state?.success) onSaved();
@@ -34,7 +55,16 @@ function EditPerfumeForm({ perfume, cost, place, sedeNames, onCancel, onSaved })
       </div>
       <label>
         Stock en el almacén ({WAREHOUSE_NAME})
-        <input name="stock" type="number" min="0" step="1" defaultValue={perfume.stock} required />
+        <input type="hidden" name="stockShown" value={shownStock} />
+        <input
+          name="stock"
+          type="number"
+          min="0"
+          step="1"
+          value={stock}
+          onChange={(event) => setStock(event.target.value)}
+          required
+        />
         <span className="hint">
           Úsalo solo para corregir errores de conteo. Si un perfume se rompió, se perdió o lo
           regalaste, regístralo en Gastos y retiros → Pérdidas para que reste de tu ganancia.
@@ -49,7 +79,17 @@ function EditPerfumeForm({ perfume, cost, place, sedeNames, onCancel, onSaved })
             . Eso no se cambia aquí: se mueve en Ventas → Boutique.
           </span>
         ) : null}
+        <StockHistory adjustments={adjustments} />
       </label>
+      {stockChanged ? (
+        <label>
+          ¿Por qué cambias el stock? (opcional)
+          <input name="stockNote" type="text" maxLength={200} placeholder="Ej.: conté y hay 4" />
+          <span className="hint">
+            Queda anotado: {shownStock} → {stock}, con tu nombre y la hora.
+          </span>
+        </label>
+      ) : null}
       <label>
         Categoría
         <select name="category" defaultValue={perfume.category || ''}>
@@ -77,7 +117,7 @@ function EditPerfumeForm({ perfume, cost, place, sedeNames, onCancel, onSaved })
   );
 }
 
-function EditPerfumeModal({ perfume, cost, place, sedeNames, onClose }) {
+function EditPerfumeModal({ perfume, cost, place, sedeNames, adjustments, onClose }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-dialog" onClick={(event) => event.stopPropagation()}>
@@ -89,6 +129,7 @@ function EditPerfumeModal({ perfume, cost, place, sedeNames, onClose }) {
           cost={cost}
           place={place}
           sedeNames={sedeNames}
+          adjustments={adjustments}
           onCancel={onClose}
           onSaved={onClose}
         />
@@ -97,7 +138,7 @@ function EditPerfumeModal({ perfume, cost, place, sedeNames, onClose }) {
   );
 }
 
-function PerfumeTableRow({ perfume, cost, place, sedeNames }) {
+function PerfumeTableRow({ perfume, cost, place, sedeNames, adjustments }) {
   const [editing, setEditing] = useState(false);
   const [isPending, startTransition] = useTransition();
   const lowStock = Number(perfume.stock) <= 3;
@@ -177,7 +218,14 @@ function PerfumeTableRow({ perfume, cost, place, sedeNames }) {
         </td>
       </tr>
       {editing ? (
-        <EditPerfumeModal perfume={perfume} cost={cost} place={place} sedeNames={sedeNames} onClose={() => setEditing(false)} />
+        <EditPerfumeModal
+          perfume={perfume}
+          cost={cost}
+          place={place}
+          sedeNames={sedeNames}
+          adjustments={adjustments}
+          onClose={() => setEditing(false)}
+        />
       ) : null}
     </>
   );
@@ -233,7 +281,14 @@ function PlacesSummary({ places, total }) {
 
 const EMPTY_INVENTORY = { places: [{ name: WAREHOUSE_NAME, units: 0, perfumes: 0 }], total: { units: 0, perfumes: 0 }, items: [] };
 
-export default function CatalogDashboard({ perfumes, costs = {}, inventory = EMPTY_INVENTORY, prefillName, initialFilter = 'all' }) {
+export default function CatalogDashboard({
+  perfumes,
+  costs = {},
+  inventory = EMPTY_INVENTORY,
+  adjustments = {},
+  prefillName,
+  initialFilter = 'all',
+}) {
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState(initialFilter === 'no-image' ? 'recent' : 'name');
   const [filterBy, setFilterBy] = useState(initialFilter);
@@ -398,6 +453,7 @@ export default function CatalogDashboard({ perfumes, costs = {}, inventory = EMP
                       cost={costs[perfume.id]}
                       place={placeOf(perfume)}
                       sedeNames={sedeNames}
+                      adjustments={adjustments[perfume.id]}
                     />
                   ))}
                 </tbody>
