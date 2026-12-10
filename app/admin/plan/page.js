@@ -289,7 +289,10 @@ export default async function PlanPage() {
             </li>
             <li>
               <span>
-                <Link href="/admin/reportes?vista=inventario">En perfumes ({plan.stock.units} unid.) · al costo</Link>
+                <Link href="/admin/reportes?vista=inventario">
+                  En perfumes ({plan.stock.units} unid.
+                  {plan.stock.transitUnits > 0 ? ` + ${plan.stock.transitUnits} en camino` : ''}) · al costo
+                </Link>
               </span>
               <strong>{soles(plan.stock.costValue)}</strong>
             </li>
@@ -369,7 +372,10 @@ export default async function PlanPage() {
                     ) : null}
                   </th>
                   <td className="num">{item.sold30}</td>
-                  <td className="num">{item.stock}</td>
+                  <td className="num">
+                    {item.stock}
+                    {item.transit > 0 ? <span className="report-sub">+{item.transit} en camino</span> : null}
+                  </td>
                   <td className="num">
                     <strong>{item.quantity}</strong>
                   </td>

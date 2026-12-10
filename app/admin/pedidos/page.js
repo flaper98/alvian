@@ -89,6 +89,7 @@ export default async function PedidosPage() {
                         </td>
                         <td className="perfume-table-stock-cell" data-label="Stock actual">
                           {row.perfume_stock}
+                          {row.in_transit > 0 ? <span className="stock-transit">+{row.in_transit} en camino</span> : null}
                         </td>
                         <td className="perfume-table-stock-cell text-critical" data-label="Faltan">
                           {row.shortfall}

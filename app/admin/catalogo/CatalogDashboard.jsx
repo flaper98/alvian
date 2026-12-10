@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useActionState } from 'react';
+import Link from 'next/link';
 import { deletePerfumeAction, editPerfumeAction } from '@/lib/actions';
 import { SubmitButton, ImageField, VideoField, StoreFields } from './AddPerfumeForm';
 import BulkDescriptionModal from './BulkDescriptionModal';
@@ -25,7 +26,7 @@ function StockHistory({ adjustments }) {
   );
 }
 
-function EditPerfumeForm({ perfume, cost, place, sedeNames, adjustments, onCancel, onSaved }) {
+function EditPerfumeForm({ perfume, cost, place, sedeNames, adjustments, transit = 0, onCancel, onSaved }) {
   const boundAction = editPerfumeAction.bind(null, perfume.id);
   const [state, formAction] = useActionState(boundAction, { error: null });
   // El stock que se mostraba al abrir: al guardar se compara con el de ahora,
@@ -79,6 +80,12 @@ function EditPerfumeForm({ perfume, cost, place, sedeNames, adjustments, onCance
             . Eso no se cambia aquí: se mueve en Ventas → Boutique.
           </span>
         ) : null}
+        {transit > 0 ? (
+          <span className="hint">
+            Además vienen {transit} en camino (ya pagados). No los sumes aquí: entran solos cuando marques «Ya llegó» en
+            Compras.
+          </span>
+        ) : null}
         <StockHistory adjustments={adjustments} />
       </label>
       {stockChanged ? (
@@ -117,7 +124,7 @@ function EditPerfumeForm({ perfume, cost, place, sedeNames, adjustments, onCance
   );
 }
 
-function EditPerfumeModal({ perfume, cost, place, sedeNames, adjustments, onClose }) {
+function EditPerfumeModal({ perfume, cost, place, sedeNames, adjustments, transit, onClose }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-dialog" onClick={(event) => event.stopPropagation()}>
@@ -130,6 +137,7 @@ function EditPerfumeModal({ perfume, cost, place, sedeNames, adjustments, onClos
           place={place}
           sedeNames={sedeNames}
           adjustments={adjustments}
+          transit={transit}
           onCancel={onClose}
           onSaved={onClose}
         />
@@ -138,7 +146,7 @@ function EditPerfumeModal({ perfume, cost, place, sedeNames, adjustments, onClos
   );
 }
 
-function PerfumeTableRow({ perfume, cost, place, sedeNames, adjustments }) {
+function PerfumeTableRow({ perfume, cost, place, sedeNames, adjustments, transit = 0 }) {
   const [editing, setEditing] = useState(false);
   const [isPending, startTransition] = useTransition();
   const lowStock = Number(perfume.stock) <= 3;
@@ -190,6 +198,7 @@ function PerfumeTableRow({ perfume, cost, place, sedeNames, adjustments }) {
         </td>
         <td className={`perfume-table-stock-cell${lowStock ? ' text-critical' : ''}`} data-label="Almacén">
           {place.warehouse}
+          {transit > 0 ? <span className="stock-transit">+{transit} en camino</span> : null}
         </td>
         {sedeNames.map((name, i) => (
           <td key={name} className="perfume-table-stock-cell" data-label={name}>
@@ -224,6 +233,7 @@ function PerfumeTableRow({ perfume, cost, place, sedeNames, adjustments }) {
           place={place}
           sedeNames={sedeNames}
           adjustments={adjustments}
+          transit={transit}
           onClose={() => setEditing(false)}
         />
       ) : null}
@@ -256,7 +266,7 @@ const FILTERS_AFTER = [
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** Cuánto hay en cada lugar: el almacén, cada sede y el total. */
-function PlacesSummary({ places, total }) {
+function PlacesSummary({ places, total, transitUnits = 0 }) {
   return (
     <div className="kpi-grid catalog-places">
       {places.map((place, i) => (
@@ -275,6 +285,13 @@ function PlacesSummary({ places, total }) {
             : plural(total.perfumes, 'perfume distinto', 'perfumes distintos')}
         </span>
       </div>
+      {transitUnits > 0 ? (
+        <Link href="/admin/compras" className="kpi-tile kpi-tile-link">
+          <span className="kpi-label">En camino</span>
+          <strong className="kpi-value">{plural(transitUnits, 'unidad', 'unidades')}</strong>
+          <span className="kpi-sub">Ya pagadas · entran al almacén con «Ya llegó» en Compras</span>
+        </Link>
+      ) : null}
     </div>
   );
 }
@@ -286,6 +303,7 @@ export default function CatalogDashboard({
   costs = {},
   inventory = EMPTY_INVENTORY,
   adjustments = {},
+  inTransit = {},
   prefillName,
   initialFilter = 'all',
 }) {
@@ -375,7 +393,11 @@ export default function CatalogDashboard({
         </div>
       </div>
 
-      <PlacesSummary places={inventory.places} total={inventory.total} />
+      <PlacesSummary
+        places={inventory.places}
+        total={inventory.total}
+        transitUnits={Object.values(inTransit).reduce((n, units) => n + units, 0)}
+      />
 
       {perfumes.length === 0 ? (
         <p>Todavía no hay perfumes. Agrega el primero arriba.</p>
@@ -454,6 +476,7 @@ export default function CatalogDashboard({
                       place={placeOf(perfume)}
                       sedeNames={sedeNames}
                       adjustments={adjustments[perfume.id]}
+                      transit={inTransit[perfume.id] || 0}
                     />
                   ))}
                 </tbody>

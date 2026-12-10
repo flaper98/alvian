@@ -1084,6 +1084,11 @@ async function InventoryTab() {
   ];
   const partsTotal = parts.reduce((sum, p) => sum + p.value, 0);
   const share = (value) => (partsTotal > 0 ? Math.round((value / partsTotal) * 100) : 0);
+  // «Te costaron» suma también los decants y lo que ya pagaste y viene en camino.
+  const costIncludes = [
+    r.decantValue > 0 ? `${round(r.decantValue)} en decants` : null,
+    r.transitValue > 0 ? `${round(r.transitValue)} en camino` : null,
+  ].filter(Boolean);
 
   return (
     <>
@@ -1091,12 +1096,12 @@ async function InventoryTab() {
         <Kpi
           label="Frascos en stock"
           value={r.units.toLocaleString('es-PE')}
-          sub={`${r.items.length} perfume${r.items.length === 1 ? '' : 's'}`}
+          sub={`${r.items.length} perfume${r.items.length === 1 ? '' : 's'}${r.transitUnits > 0 ? ` · +${r.transitUnits} en camino` : ''}`}
         />
         <Kpi
           label="Te costaron"
           value={soles(r.costValue)}
-          sub={r.decantValue > 0 ? `incluye ${round(r.decantValue)} en decants` : null}
+          sub={costIncludes.length ? `incluye ${costIncludes.join(' y ')}` : null}
         />
         <Kpi label="Valen" value={soles(r.retailValue)} sub="a precio de venta" />
         <Kpi label="Ganarías" value={soles(s.profit)} sub={`margen ${s.marginPercent}%`} tone="good" />
@@ -1145,7 +1150,9 @@ async function InventoryTab() {
                   <span className={`stock-mini-tag ${p.stock === 0 ? 'is-out' : 'is-low'}`}>
                     {p.stock === 0 ? 'Agotado' : `Quedan ${p.stock}`}
                   </span>
-                  <span className="stock-mini-note">{p.sold30} vendidos/mes</span>
+                  <span className="stock-mini-note">
+                    {p.sold30} vendidos/mes{p.transit > 0 ? ` · ${p.transit} en camino` : ''}
+                  </span>
                 </li>
               ))}
             </ul>

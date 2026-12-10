@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { editPurchaseAction } from '@/lib/actions';
+import InTransitField from './InTransitField';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -124,6 +125,7 @@ function EditPurchaseForm({ purchase, suppliers = [], onClose }) {
         Nota (opcional)
         <input name="note" type="text" defaultValue={purchase.note || ''} />
       </label>
+      {purchase.not_received ? null : <InTransitField current={purchase} />}
       <label>
         ¿Con qué dinero la pagaste?
         <select name="paidWith" defaultValue={purchase.paid_with === 'capital' ? 'capital' : 'ganancias'}>

@@ -5,6 +5,7 @@ import { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { registerPurchaseBatchAction } from '@/lib/actions';
 import PaidWithField from '../PaidWithField';
+import InTransitField from './InTransitField';
 
 const soles = (value) =>
   `S/ ${Number(value).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -237,6 +238,7 @@ export default function PurchaseBatchForm({ perfumes, suppliers, supplierPrices 
         name="items"
         value={JSON.stringify(valid.map((r) => ({ perfumeId: r.perfumeId, quantity: r.quantity, unitCost: r.unitCost })))}
       />
+      <InTransitField />
       <PaidWithField />
       {state?.error ? <p className="form-error">{state.error}</p> : null}
       <SubmitButton count={valid.length} total={total} />

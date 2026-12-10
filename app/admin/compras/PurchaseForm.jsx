@@ -7,6 +7,7 @@ import { registerPurchaseAction } from '@/lib/actions';
 import { suggestPrice } from '@/lib/pricing.mjs';
 import PaidWithField from '../PaidWithField';
 import PurchaseCost from '../PurchaseCost';
+import InTransitField from './InTransitField';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -178,6 +179,7 @@ function PurchaseFormFields({ perfumes, prefill, pricing, costs, onSaved }) {
           defaultValue={prefill?.note || ''}
         />
       </label>
+      <InTransitField />
       <PaidWithField />
       {state?.error ? <p className="form-error">{state.error}</p> : null}
       <SubmitButton />

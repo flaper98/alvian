@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
-import { deletePurchaseAction, setPurchaseNotReceivedAction } from '@/lib/actions';
+import { deletePurchaseAction, markPurchasesArrivedAction, setPurchaseNotReceivedAction } from '@/lib/actions';
+import { groupInTransit } from '@/lib/purchase-transit.mjs';
 import { PaidWithBadge } from '../PaidWithField';
 import EditPurchaseModal from './EditPurchaseModal';
 
@@ -28,6 +29,7 @@ const ORIGINS = [
   { key: 'all', label: 'Todas' },
   { key: 'reinversion', label: 'Reinversión' },
   { key: 'capital', label: 'De tu bolsillo' },
+  { key: 'en-camino', label: 'En camino' },
   { key: 'no-llego', label: 'No llegó' },
 ];
 const isCapital = (purchase) => purchase.paid_with === 'capital';
@@ -40,6 +42,8 @@ function PurchaseSummary({ rows: allRows }) {
   const sum = (list) => list.reduce((total, p) => total + Number(p.total_cost), 0);
   const lostRows = allRows.filter((p) => p.not_received);
   const rows = allRows.filter((p) => !p.not_received);
+  const transitRows = rows.filter((p) => p.in_transit);
+  const transitUnits = transitRows.reduce((total, p) => total + Number(p.quantity), 0);
   const units = rows.reduce((total, p) => total + Number(p.quantity), 0);
   const capital = sum(rows.filter(isCapital));
   const reinvestedRows = rows.filter((p) => !isCapital(p));
@@ -81,6 +85,16 @@ function PurchaseSummary({ rows: allRows }) {
           <strong className="kpi-value">{units > 0 ? soles(total / units) : '—'}</strong>
           <span className="kpi-sub">Con flete incluido</span>
         </div>
+        {transitRows.length ? (
+          <div className="kpi-tile">
+            <span className="kpi-label">En camino</span>
+            <strong className="kpi-value">{soles(sum(transitRows))}</strong>
+            <span className="kpi-sub">
+              {transitUnits} unidad{transitUnits === 1 ? '' : 'es'} pagada{transitUnits === 1 ? '' : 's'} que todavía no
+              llega{transitUnits === 1 ? '' : 'n'} · no suman al almacén
+            </span>
+          </div>
+        ) : null}
         {lostRows.length ? (
           <div className="kpi-tile kpi-tile-bad">
             <span className="kpi-label">No llegó (pérdida)</span>
@@ -159,11 +173,17 @@ function NotReceivedModal({ purchase, onClose }) {
             llegó (estafa o pedido perdido). El dinero sigue contando como salido (en la caja o en «Tu dinero»), pero
             deja de ser mercadería: no cuenta en el costo de tus perfumes y se suma a tus pérdidas.
           </p>
-          <label className="checkbox-field">
-            <input type="checkbox" checked={removeStock} onChange={(event) => setRemoveStock(event.target.checked)} />
-            Sacar {purchase.quantity} del stock
-          </label>
-          <p className="hint">Desmárcalo si ya bajaste el stock a mano en el Catálogo.</p>
+          {purchase.in_transit ? (
+            <p className="hint">Estaba «En camino»: no está en el almacén, así que no se saca nada del stock.</p>
+          ) : (
+            <>
+              <label className="checkbox-field">
+                <input type="checkbox" checked={removeStock} onChange={(event) => setRemoveStock(event.target.checked)} />
+                Sacar {purchase.quantity} del stock
+              </label>
+              <p className="hint">Desmárcalo si ya bajaste el stock a mano en el Catálogo.</p>
+            </>
+          )}
           {error ? <p className="form-error">{error}</p> : null}
           <div className="form-actions">
             <button type="button" className="btn-primary" disabled={isPending} onClick={confirm}>
@@ -176,6 +196,69 @@ function NotReceivedModal({ purchase, onClose }) {
         </div>
       </div>
     </div>
+  );
+}
+
+const shortDate = (date) =>
+  new Date(date).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', timeZone: 'America/Lima' });
+
+/** Un pedido en camino: qué trae y el botón para marcar que llegó todo. */
+function InTransitGroup({ group }) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState('');
+  const many = group.items.length > 1;
+
+  function arrived() {
+    const what = many ? `todo el pedido (${group.units} unidades)` : `${group.items[0].name} × ${group.units}`;
+    if (!confirm(`¿Llegó ${what}? Se suma al almacén.`)) return;
+    setError('');
+    startTransition(async () => {
+      const result = await markPurchasesArrivedAction(group.ids);
+      if (result?.error) setError(result.error);
+    });
+  }
+
+  return (
+    <li className="transit-group">
+      <div className="transit-group-info">
+        <strong>{group.supplier || 'Sin proveedor'}</strong>
+        <span className="transit-group-meta">
+          Pagado el {shortDate(group.date)} · {soles(group.total)}
+        </span>
+        <span className="transit-group-items">
+          {group.items.map((item) => `${item.name} × ${item.quantity}`).join(' · ')}
+        </span>
+        {error ? <span className="form-error">{error}</span> : null}
+      </div>
+      <button type="button" className="btn-primary" onClick={arrived} disabled={isPending}>
+        {isPending ? 'Guardando…' : many ? 'Llegó todo' : 'Ya llegó'}
+      </button>
+    </li>
+  );
+}
+
+/**
+ * Lo que ya pagaste y todavía no llega. No suma al almacén (ni a la tienda)
+ * hasta que tocas «Ya llegó». Si llega solo una parte, usa «Ya llegó» en cada fila del historial.
+ */
+function InTransitPanel({ purchases }) {
+  const groups = useMemo(() => groupInTransit(purchases), [purchases]);
+  if (groups.length === 0) return null;
+  const units = groups.reduce((total, g) => total + g.units, 0);
+  return (
+    <section className="chart-card transit-panel" aria-labelledby="transit-title">
+      <h3 className="chart-title" id="transit-title">
+        En camino · {units} unidad{units === 1 ? '' : 'es'}
+      </h3>
+      <p className="hint">
+        Ya las pagaste, pero todavía no están en el almacén ni se venden en la tienda. Cuando lleguen, toca «Ya llegó».
+      </p>
+      <ul className="transit-list">
+        {groups.map((group) => (
+          <InTransitGroup key={group.key} group={group} />
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -232,6 +315,14 @@ function PurchaseTableRow({ purchase, suppliers }) {
   const [markingLost, setMarkingLost] = useState(false);
   const [isPending, startTransition] = useTransition();
 
+  function handleArrived() {
+    if (!confirm(`¿Ya llegó ${purchase.perfume_name}? Se suman ${purchase.quantity} al almacén.`)) return;
+    startTransition(async () => {
+      const result = await markPurchasesArrivedAction([purchase.id]);
+      if (result?.error) alert(result.error);
+    });
+  }
+
   function handleReceived() {
     const back = purchase.not_received_stock ? ` Se devuelven ${purchase.quantity} al stock.` : '';
     if (!confirm(`¿Esta compra sí llegó? Vuelve a contar como mercadería.${back}`)) return;
@@ -255,7 +346,9 @@ function PurchaseTableRow({ purchase, suppliers }) {
 
   return (
     <>
-      <tr className={`perfume-table-row${purchase.not_received ? ' purchase-row-lost' : ''}`}>
+      <tr
+        className={`perfume-table-row${purchase.not_received ? ' purchase-row-lost' : ''}${purchase.in_transit ? ' purchase-row-transit' : ''}`}
+      >
         <td className="table-cards-title">
           <strong>{purchase.perfume_name}</strong>{' '}
           {isCapital(purchase) ? (
@@ -264,6 +357,7 @@ function PurchaseTableRow({ purchase, suppliers }) {
             <span className="badge badge-paid">Reinversión</span>
           )}{' '}
           {purchase.not_received ? <span className="badge badge-debt">No llegó · pérdida</span> : null}
+          {purchase.in_transit ? <span className="badge badge-pending">En camino</span> : null}
           {purchase.supplier_name ? <span className="purchase-supplier">{purchase.supplier_name}</span> : null}
           {purchase.note ? <p className="perfume-table-description">{purchase.note}</p> : null}
         </td>
@@ -284,6 +378,11 @@ function PurchaseTableRow({ purchase, suppliers }) {
           {new Date(purchase.created_at).toLocaleDateString('es-PE')}
         </td>
         <td className="perfume-table-actions-cell">
+          {purchase.in_transit ? (
+            <button type="button" className="btn-primary" onClick={handleArrived} disabled={isPending}>
+              Ya llegó
+            </button>
+          ) : null}
           <button type="button" className="btn-secondary" onClick={() => setEditing(true)}>
             Editar
           </button>
@@ -327,7 +426,9 @@ export default function PurchaseHistoryList({ purchases, suppliers = [] }) {
         (origin === 'all' ||
           (origin === 'no-llego'
             ? p.not_received
-            : !p.not_received && (origin === 'capital' ? isCapital(p) : !isCapital(p)))),
+            : origin === 'en-camino'
+              ? p.in_transit
+              : !p.not_received && (origin === 'capital' ? isCapital(p) : !isCapital(p)))),
     );
 
     return [...filtered].sort((a, b) => {
@@ -344,6 +445,7 @@ export default function PurchaseHistoryList({ purchases, suppliers = [] }) {
 
   return (
     <div className="purchase-history">
+      <InTransitPanel purchases={purchases} />
       <div className="filter-chips" role="group" aria-label="Período y origen del dinero">
         {PERIODS.map((p) => (
           <button

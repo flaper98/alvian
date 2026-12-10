@@ -1,5 +1,5 @@
 import { getCurrentRole } from '@/lib/session';
-import { getInventoryByPlace, listPerfumes, listPurchaseCosts, listStockAdjustments } from '@/lib/db';
+import { getInventoryByPlace, listInTransitUnits, listPerfumes, listPurchaseCosts, listStockAdjustments } from '@/lib/db';
 import CatalogDashboard from './CatalogDashboard';
 
 export const dynamic = 'force-dynamic';
@@ -17,8 +17,14 @@ export default async function CatalogoPage({ searchParams }) {
   let costs = {};
   let inventory;
   let adjustments = {};
+  let inTransit = {};
   try {
-    [perfumes, costs, adjustments] = await Promise.all([listPerfumes(), listPurchaseCosts(), listStockAdjustments()]);
+    [perfumes, costs, adjustments, inTransit] = await Promise.all([
+      listPerfumes(),
+      listPurchaseCosts(),
+      listStockAdjustments(),
+      listInTransitUnits(),
+    ]);
     // Dónde está cada perfume: el almacén y cada sede de la boutique.
     inventory = await getInventoryByPlace(perfumes);
   } catch (error) {
@@ -38,6 +44,7 @@ export default async function CatalogoPage({ searchParams }) {
         costs={costs}
         inventory={inventory}
         adjustments={adjustments}
+        inTransit={inTransit}
         prefillName={prefillName}
         initialFilter={params?.filtro === 'sin-imagen' ? 'no-image' : 'all'}
       />
