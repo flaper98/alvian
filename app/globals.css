@@ -8586,6 +8586,16 @@ select:focus {
   cursor: default;
 }
 
+/* Cuota de otro número (mirando con «anterior / siguiente»): solo se muestra. */
+.pandero-pill.is-static {
+  cursor: default;
+}
+
+/* La fila del número que se está mirando. */
+.pandero-row.is-viewed {
+  box-shadow: inset 4px 0 0 var(--gold);
+}
+
 /* Entregado antes de su semana: su número sigue abierto. */
 .pandero-pill.is-early {
   border-style: dashed;

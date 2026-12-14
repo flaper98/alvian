@@ -132,7 +132,11 @@ function RowMenu({ items }) {
   );
 }
 
-function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume }) {
+/**
+ * `weekView`: si se está mirando otro número con «anterior / siguiente», la
+ * cuota de cada fila muestra ese número (si pagó esa semana), no la de esta semana.
+ */
+function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume, weekView }) {
   const [isPending, startTransition] = useTransition();
   const [editing, setEditing] = useState(false);
   const [showPayments, setShowPayments] = useState(false);
@@ -150,6 +154,7 @@ function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume }) {
   const closesWeek = currentNumber(groupEntries)?.id === entry.id;
   const early = !entry.fulfilled && !entry.round_recorded && !closesWeek;
   const deliveredEarly = entry.fulfilled && !entry.round_recorded;
+  const viewPaid = weekView ? weekView.paid.some((e) => e.id === entry.id) : false;
 
   function deliver() {
     const ok = window.confirm(
@@ -212,7 +217,9 @@ function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume }) {
   menu.push({ label: 'Quitar del pandero', onClick: handleDelete, danger: true });
 
   return (
-    <li className={`pandero-row${entry.round_recorded ? ' is-done' : ''}${isPending ? ' is-busy' : ''}`}>
+    <li
+      className={`pandero-row${entry.round_recorded ? ' is-done' : ''}${isPending ? ' is-busy' : ''}${weekView?.entry.id === entry.id ? ' is-viewed' : ''}`}
+    >
       <span className="pandero-turn">{entry.position}</span>
       <div className="pandero-who">
         <strong>
@@ -239,7 +246,28 @@ function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume }) {
       </div>
       <div className="pandero-actions">
         {/* Todos pagan su cuota cada semana, también los que ya recibieron su perfume. */}
-        {weeksLeft > 0 ? (
+        {weekView ? (
+          weekView.kind === 'upcoming' ? (
+            <button
+              type="button"
+              className={`pandero-pill${viewPaid ? ' is-ok' : ' is-wait'}`}
+              onClick={() => setShowPaidAhead(true)}
+              disabled={isPending}
+              title="Tocar para anotar cuántas cuotas pagó por adelantado"
+            >
+              <i aria-hidden="true" />
+              Cuota n° {weekView.entry.position}: <b>{viewPaid ? 'Ya pagó' : 'Sin pagar'}</b>
+            </button>
+          ) : (
+            <span
+              className={`pandero-pill is-static${viewPaid ? ' is-ok' : ' is-wait'}`}
+              title={weekView.entry.removed ? undefined : 'Para corregirlo usa «Corregir pagos» en el cuadro de arriba'}
+            >
+              <i aria-hidden="true" />
+              Cuota n° {weekView.entry.position}: <b>{viewPaid ? 'Pagó' : 'No pagó'}</b>
+            </span>
+          )
+        ) : weeksLeft > 0 ? (
           <button
             type="button"
             className={`pandero-pill${paid ? ' is-ok' : ' is-wait'}`}
@@ -301,10 +329,8 @@ function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume }) {
  * - Un número que viene: quiénes ya pagaron esa semana por adelantado.
  * - Un número que se quitó después de cobrar sus cuotas: lo que se cobró.
  */
-function WeekPayments({ entries, removedRounds, current, groupId }) {
+function WeekPayments({ entries, removedRounds, current, groupId, viewId, setViewId }) {
   const [isPending, startTransition] = useTransition();
-  // null = esta semana (sigue a la semana en curso cuando se cierra).
-  const [viewId, setViewId] = useState(null);
   const [editing, setEditing] = useState(false);
   const numbers = weekNumbers(entries, removedRounds);
   const fallback = current || numbers.filter((e) => e.round_recorded).at(-1) || numbers[0];
@@ -441,6 +467,13 @@ export default function PanderoGroupCard({ group, perfumes, today, pendingByPerf
   const deliveredEarly = open.filter((e) => e.fulfilled).length;
   const percent = entries.length ? Math.round((delivered.length / entries.length) * 100) : 0;
   const nextPosition = Math.max(0, ...entries.map((e) => e.position)) + 1;
+  const removedRounds = group.removed_rounds || [];
+  // Número que se mira con «anterior / siguiente» (null = esta semana; sigue a
+  // la semana en curso cuando se cierra). Si no es esta semana, la cuota de
+  // cada fila muestra ese número.
+  const [viewId, setViewId] = useState(null);
+  const viewed = viewId != null ? numberPayments(entries, viewId, removedRounds) : null;
+  const weekView = viewed && viewed.kind !== 'current' ? viewed : null;
 
   function handleDeleteGroup() {
     if (!confirm(`¿Eliminar el pandero "${group.name}" y toda su lista?`)) return;
@@ -455,6 +488,7 @@ export default function PanderoGroupCard({ group, perfumes, today, pendingByPerf
     groupEntries: entries,
     today,
     pendingByPerfume,
+    weekView,
   });
 
   return (
@@ -486,7 +520,14 @@ export default function PanderoGroupCard({ group, perfumes, today, pendingByPerf
       </div>
 
       {entries.length ? (
-        <WeekPayments entries={entries} removedRounds={group.removed_rounds || []} current={current} groupId={group.id} />
+        <WeekPayments
+          entries={entries}
+          removedRounds={removedRounds}
+          current={current}
+          groupId={group.id}
+          viewId={viewId}
+          setViewId={setViewId}
+        />
       ) : null}
 
       {open.length ? (
