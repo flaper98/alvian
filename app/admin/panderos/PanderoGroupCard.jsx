@@ -13,9 +13,18 @@ import {
   deletePanderoGroupAction,
 } from '@/lib/actions';
 import { PANDERO_CUOTA_AMOUNT } from '@/lib/pandero';
-import { canUndoDelivery, currentNumber, maxPaidAhead, numberPayments, openNumbers, paidThrough } from '@/lib/pandero-turns.mjs';
+import {
+  canUndoDelivery,
+  currentNumber,
+  maxPaidAhead,
+  numberPayments,
+  openNumbers,
+  paidThrough,
+  weekNumbers,
+} from '@/lib/pandero-turns.mjs';
 import EditPanderoEntryModal from './EditPanderoEntryModal';
 import PanderoPaidAheadModal from './PanderoPaidAheadModal';
+import PanderoRemoveModal from './PanderoRemoveModal';
 import PanderoRoundPaymentsModal from './PanderoRoundPaymentsModal';
 
 // start_date y turn_date son fechas puras (sin hora) que vienen de Postgres
@@ -128,6 +137,7 @@ function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume }) {
   const [editing, setEditing] = useState(false);
   const [showPayments, setShowPayments] = useState(false);
   const [showPaidAhead, setShowPaidAhead] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const turnIso = isoDay(entry.turn_date);
   const isToday = !entry.fulfilled && turnIso <= today;
   const need = pendingByPerfume[entry.perfume_id]?.count || 0;
@@ -183,9 +193,15 @@ function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume }) {
   }
 
   function handleDelete() {
+    // El número de esta semana con cuotas ya cobradas: preguntar si eran para él.
+    if (closesWeek && groupEntries.some((e) => Number(e.paid_ahead) > 0)) {
+      setRemoving(true);
+      return;
+    }
     if (!confirm(`¿Quitar a "${entry.customer_name}" del pandero?`)) return;
     startTransition(async () => {
-      await deletePanderoEntryAction(entry.id);
+      const result = await deletePanderoEntryAction(entry.id);
+      if (result?.error) alert(result.error);
     });
   }
 
@@ -269,6 +285,9 @@ function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume }) {
       {showPaidAhead ? (
         <PanderoPaidAheadModal entry={entry} groupEntries={groupEntries} onClose={() => setShowPaidAhead(false)} />
       ) : null}
+      {removing ? (
+        <PanderoRemoveModal entry={entry} groupEntries={groupEntries} onClose={() => setRemoving(false)} />
+      ) : null}
     </li>
   );
 }
@@ -280,19 +299,20 @@ function EntryRow({ entry, perfumes, groupEntries, today, pendingByPerfume }) {
  *   ya se entregó adelantado) se guarda quiénes pagaron y empieza la siguiente.
  * - Un número ya cerrado: quiénes pagaron esa semana (se puede corregir).
  * - Un número que viene: quiénes ya pagaron esa semana por adelantado.
+ * - Un número que se quitó después de cobrar sus cuotas: lo que se cobró.
  */
-function WeekPayments({ entries, current, groupId }) {
+function WeekPayments({ entries, removedRounds, current, groupId }) {
   const [isPending, startTransition] = useTransition();
   // null = esta semana (sigue a la semana en curso cuando se cierra).
   const [viewId, setViewId] = useState(null);
   const [editing, setEditing] = useState(false);
-  const numbers = [...entries].sort((a, b) => a.position - b.position);
+  const numbers = weekNumbers(entries, removedRounds);
   const fallback = current || numbers.filter((e) => e.round_recorded).at(-1) || numbers[0];
   const view = numbers.find((e) => e.id === viewId) || fallback;
   const index = numbers.indexOf(view);
   const prev = numbers[index - 1];
   const next = numbers[index + 1];
-  const info = numberPayments(entries, view.id);
+  const info = numberPayments(entries, view.id, removedRounds);
   const isCurrent = info.kind === 'current';
 
   const paidCount = info.paid.length + info.removed.length;
@@ -325,6 +345,10 @@ function WeekPayments({ entries, current, groupId }) {
         : '¡Todos pagaron! Ya puedes entregar el perfume de esta semana.'
       : `Faltan: ${names(info.missing)}`;
     if (ahead) message += ` · ${ahead} ${ahead === 1 ? 'tiene' : 'tienen'} cuotas adelantadas`;
+  } else if (view.removed) {
+    title = `Número ${view.position} · ${view.customer_name ? `${view.customer_name}, ` : ''}se quitó del pandero · le tocaba el ${formatDateOnly(view.turn_date)} (cerrado)`;
+    message = complete ? 'Todos pagaron ese número.' : `No pagaron: ${names(info.missing)}`;
+    if (info.removed.length) message += ` · También pagó: ${info.removed.join(', ')} (ya no está en el pandero)`;
   } else if (info.kind === 'closed') {
     title = `Número ${view.position} ${view.customer_name} · le tocó el ${formatDateOnly(view.turn_date)} (cerrado)`;
     message = complete ? 'Todos pagaron ese número.' : `No pagaron: ${names(info.missing)}`;
@@ -380,7 +404,7 @@ function WeekPayments({ entries, current, groupId }) {
         <span style={{ width: `${total ? (paidCount / total) * 100 : 0}%` }} />
       </div>
       <p>{message}</p>
-      {info.kind === 'closed' ? (
+      {info.kind === 'closed' && !view.removed ? (
         <div className="pandero-week-close">
           <p>Si anotaste mal quién pagó ese número, corrígelo aquí.</p>
           <button type="button" className="btn-secondary" onClick={() => setEditing(true)}>
@@ -461,7 +485,9 @@ export default function PanderoGroupCard({ group, perfumes, today, pendingByPerf
         </div>
       </div>
 
-      {entries.length ? <WeekPayments entries={entries} current={current} groupId={group.id} /> : null}
+      {entries.length ? (
+        <WeekPayments entries={entries} removedRounds={group.removed_rounds || []} current={current} groupId={group.id} />
+      ) : null}
 
       {open.length ? (
         <ul className="pandero-rows">

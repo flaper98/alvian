@@ -8850,6 +8850,18 @@ select:focus {
   }
 }
 
+/* Quitar el número de esta semana: ¿sus cuotas eran para él? */
+.pandero-remove-options {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+
+.pandero-remove-options small {
+  margin-bottom: 0.6rem;
+  color: var(--ink-soft);
+}
+
 .pandero-week-head {
   display: flex;
   flex-wrap: wrap;

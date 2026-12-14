@@ -107,3 +107,38 @@ test('cuotas de cada número: cerrado, esta semana y los que vienen', async () =
   assert.deepEqual(numberPayments(entries, 4).paid.map((e) => e.id), [3]);
   assert.equal(numberPayments(entries, 99), null);
 });
+
+test('un número que se quitó después de cobrar sus cuotas sigue en «anterior / siguiente»', async () => {
+  const { numberPayments, weekNumbers } = await import('../lib/pandero-turns.mjs');
+  // PANDERO 3: se quitó el número 2 (no era de nadie) con sus cuotas ya cobradas.
+  const entries = [
+    { id: 33, position: 1, customer_name: 'LESLY', round_recorded: true, paid_ahead: 0, round_payments: [] },
+    { id: 35, position: 3, customer_name: 'GIANTIERRE', round_recorded: false, paid_ahead: 0 },
+    { id: 37, position: 5, customer_name: 'VIANCA', round_recorded: false, paid_ahead: 3 },
+  ];
+  const removedRounds = [
+    {
+      position: 2,
+      customer_name: null,
+      turn_date: '2026-12-12',
+      round_payments: [33, 35, 37].map((id) => ({ payer_entry_id: id, amount: '20.00' })),
+    },
+  ];
+  const numbers = weekNumbers(entries, removedRounds);
+  assert.deepEqual(numbers.map((e) => e.position), [1, 2, 3, 5]);
+  assert.equal(numbers[1].removed, true);
+  assert.equal(numbers[1].id, 'quitado-2');
+
+  const week2 = numberPayments(entries, 'quitado-2', removedRounds);
+  assert.equal(week2.kind, 'closed');
+  assert.equal(week2.paid.length, 3);
+  assert.equal(week2.missing.length, 0);
+  assert.equal(week2.collected, 60);
+  // El número 3 ya no muestra esas cuotas: solo VIANCA pagó adelantado.
+  const week3 = numberPayments(entries, 35, removedRounds);
+  assert.equal(week3.kind, 'current');
+  assert.deepEqual(week3.paid.map((e) => e.customer_name), ['VIANCA']);
+  // Sin números quitados, todo sigue igual.
+  assert.deepEqual(weekNumbers(entries).map((e) => e.position), [1, 3, 5]);
+  assert.equal(numberPayments(entries, 'quitado-2'), null);
+});
