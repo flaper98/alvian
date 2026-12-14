@@ -55,3 +55,55 @@ test('deshacer: la adelantada siempre; la cerrada, solo la última', () => {
   assert.equal(canUndoDelivery(group[1], group), false); // #2: después se cerró el #3
   assert.equal(canUndoDelivery(entry(5), group), false); // todavía no se entregó
 });
+
+test('panderos: del más antiguo al más nuevo, y al abrir se ve el último en curso', async () => {
+  const { panderoOrder, defaultPanderoId } = await import('../lib/pandero-turns.mjs');
+  const open = [{ round_recorded: false }];
+  const done = [{ round_recorded: true }];
+  const groups = [
+    { id: 8, name: 'PANDERO 3', start_date: new Date('2026-12-05T00:00:00Z'), entries: open },
+    { id: 6, name: 'PRIMA SERGIO', start_date: new Date('2026-11-21T00:00:00Z'), entries: open },
+    { id: 5, name: 'PANDERO 2', start_date: new Date('2026-11-17T00:00:00Z'), entries: open },
+    { id: 1, name: 'Semanal', start_date: new Date('2026-09-19T00:00:00Z'), entries: done },
+  ];
+  const ordered = panderoOrder(groups);
+  assert.deepEqual(ordered.map((g) => g.id), [1, 5, 6, 8]);
+  assert.equal(defaultPanderoId(ordered), 8);
+  assert.equal(defaultPanderoId(ordered, '5'), 5);
+  assert.equal(defaultPanderoId(ordered, 99), 8, 'si el pedido ya no existe, el último en curso');
+  // Si el más nuevo ya terminó, se abre el último que sigue en curso.
+  const finishedNewest = panderoOrder([...groups, { id: 9, start_date: new Date('2026-12-20T00:00:00Z'), entries: done }]);
+  assert.equal(defaultPanderoId(finishedNewest), 8);
+  assert.equal(defaultPanderoId([]), null);
+});
+
+test('cuotas de cada número: cerrado, esta semana y los que vienen', async () => {
+  const { numberPayments } = await import('../lib/pandero-turns.mjs');
+  const entries = [
+    { id: 1, position: 1, customer_name: 'ANA', round_recorded: true, paid_ahead: 0,
+      round_payments: [{ payer_entry_id: 1, amount: '20' }, { payer_entry_id: 3, amount: '20' }, { payer_entry_id: null, payer_name: 'EX', amount: '20' }] },
+    { id: 2, position: 2, customer_name: 'BETO', round_recorded: false, paid_ahead: 1 },
+    { id: 3, position: 3, customer_name: 'CARLA', round_recorded: false, paid_ahead: 3 },
+    { id: 4, position: 4, customer_name: 'DANI', round_recorded: false, paid_ahead: 0 },
+  ];
+  const closed = numberPayments(entries, 1);
+  assert.equal(closed.kind, 'closed');
+  assert.deepEqual(closed.paid.map((e) => e.id), [1, 3]);
+  assert.deepEqual(closed.missing.map((e) => e.id), [2, 4]);
+  assert.deepEqual(closed.removed, ['EX']);
+  assert.equal(closed.collected, 60);
+
+  const current = numberPayments(entries, 2);
+  assert.equal(current.kind, 'current');
+  assert.deepEqual(current.paid.map((e) => e.id), [2, 3]);
+  assert.deepEqual(current.missing.map((e) => e.id), [1, 4]);
+
+  // Número 3 (1 después de esta semana): solo CARLA adelantó hasta ahí.
+  const next = numberPayments(entries, 3);
+  assert.equal(next.kind, 'upcoming');
+  assert.equal(next.offset, 1);
+  assert.deepEqual(next.paid.map((e) => e.id), [3]);
+  // Número 4: CARLA pagó 3 cuotas (números 2, 3 y 4).
+  assert.deepEqual(numberPayments(entries, 4).paid.map((e) => e.id), [3]);
+  assert.equal(numberPayments(entries, 99), null);
+});

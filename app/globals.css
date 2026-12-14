@@ -8345,6 +8345,64 @@ select:focus {
   color: var(--ink-soft);
 }
 
+/* Un pandero a la vez: anterior / siguiente y pestañas. */
+.pandero-switch {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
+.pandero-switch > .btn-secondary:first-child {
+  justify-self: start;
+}
+
+.pandero-switch > .btn-secondary:nth-child(3) {
+  justify-self: end;
+}
+
+.pandero-switch-count {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pandero-switch-tabs {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+
+@media (max-width: 600px) {
+  .pandero-switch {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .pandero-switch-count {
+    display: none;
+  }
+
+  .pandero-switch > .btn-secondary {
+    padding-inline: 0.7rem;
+    font-size: 0.85rem;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pandero-switch-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.2rem;
+  }
+
+  .pandero-switch-tabs .filter-chip {
+    flex: 0 0 auto;
+  }
+}
+
 .pandero-card {
   overflow: visible;
   border: 1px solid var(--border);
@@ -8734,9 +8792,62 @@ select:focus {
   font-size: 0.85rem;
 }
 
+/* Números que no son esta semana (ya cerrados o que vienen): en neutro. */
+.pandero-week.is-closed,
+.pandero-week.is-upcoming {
+  border-color: var(--border);
+  background: #fff;
+}
+
 .pandero-week.is-complete {
   border-color: rgba(10, 125, 46, 0.3);
   background: var(--status-good-bg);
+}
+
+/* ‹ Número anterior · Volver a esta semana · Número siguiente › */
+.pandero-week-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.pandero-week-step,
+.pandero-week-today {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pandero-week-step:hover:not(:disabled),
+.pandero-week-today:hover {
+  background: var(--cream-soft);
+}
+
+.pandero-week-step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pandero-week-today {
+  border-color: var(--green-800);
+  color: var(--green-800);
+}
+
+@media (max-width: 600px) {
+  .pandero-week-today {
+    order: 3;
+    width: 100%;
+  }
 }
 
 .pandero-week-head {

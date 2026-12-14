@@ -1,19 +1,20 @@
 import { getCurrentRole } from '@/lib/session';
 import { listPerfumes, listPanderoGroups } from '@/lib/db';
 import PanderoGroupFormModal from './PanderoGroupFormModal';
-import PanderoGroupCard from './PanderoGroupCard';
+import PanderoBrowser from './PanderoBrowser';
 
 export const dynamic = 'force-dynamic';
 
 // turn_date es una fecha pura: viene como medianoche UTC.
 const isoDay = (value) => new Date(value).toISOString().slice(0, 10);
 
-export default async function PanderosPage() {
+export default async function PanderosPage({ searchParams }) {
   const role = await getCurrentRole();
   if (!['admin', 'vendedora'].includes(role)) {
     return <p className="admin-no-access">No tienes permiso para ver esta sección.</p>;
   }
 
+  const params = await searchParams;
   let perfumes;
   let groups;
   try {
@@ -96,15 +97,13 @@ export default async function PanderosPage() {
       {groups.length === 0 ? (
         <p className="hint">Todavía no has creado ningún pandero.</p>
       ) : (
-        groups.map((group) => (
-          <PanderoGroupCard
-            key={group.id}
-            group={group}
-            perfumes={perfumes}
-            today={today}
-            pendingByPerfume={pendingByPerfume}
-          />
-        ))
+        <PanderoBrowser
+          groups={groups}
+          initialId={params?.pandero}
+          perfumes={perfumes}
+          today={today}
+          pendingByPerfume={pendingByPerfume}
+        />
       )}
     </section>
   );
