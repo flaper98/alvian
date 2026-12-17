@@ -102,3 +102,18 @@ test('formato de soles y porcentajes', () => {
   assert.equal(formatPercent(null), '—');
   assert.equal(formatPercent(Infinity), '—');
 });
+
+test('compras del período: se suman aparte y no cambian la ganancia', () => {
+  const days = [
+    ...DAYS,
+    { day: '2026-11-05', purchases: 420.5, purchaseUnits: 6, transitUnits: 2 },
+    { day: '2026-11-20', purchases: 79.5, purchaseUnits: 1, transitUnits: 0 },
+  ];
+  const nov = finance(sumDays(days, '2026-11-01', '2026-12-01'));
+  assert.equal(nov.purchases, 500);
+  assert.equal(nov.purchaseUnits, 7);
+  assert.equal(nov.transitUnits, 2);
+  assert.equal(nov.profit, 50, 'la ganancia es la misma que sin compras');
+  assert.equal(finance(sumDays(DAYS, '2026-10-01', '2026-11-01')).purchases, 0);
+  assert.deepEqual(monthlySeries(days, [{ key: '2026-10' }, { key: '2026-11' }]).map((m) => m.purchases), [0, 500]);
+});

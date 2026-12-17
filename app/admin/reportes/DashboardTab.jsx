@@ -6,8 +6,11 @@ import { MonthlyBarsChart, ProfitLineChart } from './ProfitCharts';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-/** "↑ 12.5% vs. octubre 2026": verde si mejora, rojo si empeora (en gastos, subir es peor). */
-function Change({ current, previous, compare, invert = false, points = false, count = false }) {
+/**
+ * "↑ 12.5% vs. octubre 2026": verde si mejora, rojo si empeora (en gastos, subir
+ * es peor). `neutral`: ni mejor ni peor (comprar más no es bueno ni malo): sin color.
+ */
+function Change({ current, previous, compare, invert = false, points = false, count = false, neutral = false }) {
   if (!compare || previous == null) return null;
   let vs = `vs. ${compare.label}`;
   let direction;
@@ -30,6 +33,13 @@ function Change({ current, previous, compare, invert = false, points = false, co
     }
   }
   if (direction === 'flat') return <span className="kpi-delta">Sin cambio significativo {vs}</span>;
+  if (neutral) {
+    return (
+      <span className="kpi-delta">
+        {direction === 'up' ? '↑' : '↓'} {text} {vs}
+      </span>
+    );
+  }
   const good = (direction === 'up') !== invert;
   return (
     <span className={`kpi-delta ${good ? 'is-good' : 'is-bad'}`}>
@@ -265,6 +275,17 @@ export default async function DashboardTab({ range }) {
         >
           <Change current={c.units} previous={p?.units} compare={r.compare} count />
         </Kpi>
+        <Kpi
+          label="Compras"
+          value={formatSoles(c.purchases)}
+          sub={
+            c.purchaseUnits > 0
+              ? `${plural(c.purchaseUnits, 'unidad comprada', 'unidades compradas')}${c.transitUnits > 0 ? ` · ${c.transitUnits} en camino` : ''}`
+              : 'Sin compras de mercadería'
+          }
+        >
+          <Change current={c.purchases} previous={p?.purchases} compare={r.compare} neutral />
+        </Kpi>
       </div>
 
       {c.withoutCost > 0 ? (
@@ -321,7 +342,8 @@ export default async function DashboardTab({ range }) {
 
       <p className="hint">
         Las ventas cuentan el día en que se registran, aunque sean a crédito. No son gastos: las compras de mercadería
-        (se cuentan como costo cuando se venden), tus retiros y los pagos de deudas. Para ver el dinero que entró y salió,
+        (el cuadro «Compras» es lo que compraste en el período; se cuentan como costo cuando se venden), tus retiros y
+        los pagos de deudas. Para ver el dinero que entró y salió,
         mira <Link href="/admin/reportes?vista=general">Flujo de caja</Link>.
       </p>
     </>

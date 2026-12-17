@@ -104,6 +104,7 @@ function ChartTable({ months }) {
                 </th>
               ))}
               <th scope="col">Margen</th>
+              <th scope="col">Compras</th>
             </tr>
           </thead>
           <tbody>
@@ -116,6 +117,7 @@ function ChartTable({ months }) {
                   </td>
                 ))}
                 <td>{formatPercent(m.margin)}</td>
+                <td>{formatSoles(m.purchases)}</td>
               </tr>
             ))}
           </tbody>

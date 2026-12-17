@@ -9549,9 +9549,10 @@ select:focus {
   color: var(--status-critical);
 }
 
-@media (min-width: 1200px) {
+/* 6 cuadros (con «Compras»): 3 por fila. */
+@media (min-width: 960px) {
   .kpi-grid.dash-kpis {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
