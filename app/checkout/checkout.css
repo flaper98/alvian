@@ -464,6 +464,26 @@ html .chk-root .chk-free {
   color: var(--chk-green);
 }
 
+/* Precio del envío cuando no es gratis (Tienda → Envíos). */
+html .chk-root .chk-cost {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--chk-ink);
+  white-space: nowrap;
+}
+
+/* Dentro de la tarjeta elegida: distrito escrito a mano o cómo es el recojo. */
+html .chk-root .chk-opt > .chk-fields,
+html .chk-root .chk-opt-note {
+  padding: 0 19px 18px 53px;
+}
+
+html .chk-root .chk-opt-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--chk-muted);
+}
+
 html .chk-root .chk-opt-line {
   display: flex;
   align-items: center;
@@ -650,7 +670,7 @@ html .chk-root .chk-review dd strong {
   font-weight: 600;
 }
 
-html .chk-root .chk-review .chk-free {
+html .chk-root .chk-review :is(.chk-free, .chk-cost) {
   font-size: inherit;
 }
 
@@ -1175,6 +1195,12 @@ html .chk-root .chk-sum-ship dd {
   font-weight: 600;
 }
 
+/* Envío con precio, o todavía sin elegir: sin el verde de «Gratis». */
+html .chk-root .chk-sum-ship.is-cost dd {
+  color: inherit;
+  font-weight: 400;
+}
+
 html .chk-root .chk-sum-total {
   align-items: baseline;
 }
@@ -1502,7 +1528,7 @@ html .chk-root .chk-pop-late {
   html .chk-root :is(.chk-data, .chk-ship, .chk-summary, .chk-done, .chk-step-card) {
     padding: 16px;
   }
-  html .chk-root .chk-chips {
+  html .chk-root :is(.chk-chips, .chk-opt > .chk-fields, .chk-opt-note) {
     padding: 0 13px 14px 13px;
   }
   html .chk-root .chk-review-row {

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getStoreConfig, getWebOrderByToken } from '@/lib/store-db';
 import { DEFAULT_STORE_CONFIG, PAYMENT_METHODS, formatMoney } from '@/lib/store-config';
-import { deliveryOfOrder } from '@/lib/checkout-whatsapp.mjs';
+import { agencyLabel, deliveryOfOrder } from '@/lib/shipping.mjs';
 import { optionsForOrder, paidMessage } from '@/lib/checkout-payment.mjs';
 import { buildWhatsAppLink } from '@/lib/whatsapp';
 import ClearCart from '../../_store/ClearCart';
@@ -86,14 +86,13 @@ export default async function PagoPage({ searchParams }) {
 
   const config = await getStoreConfig().catch(() => DEFAULT_STORE_CONFIG);
   const delivery = deliveryOfOrder(order);
-  const options = optionsForOrder(config.payment, delivery.id, order.payment_method);
+  const options = optionsForOrder(config.payment, delivery.type, order.payment_method);
   const texts = TEXTS[order.payment_method] || TEXTS.transfer;
   const paid = PAID.includes(order.status);
   const cancelled = order.status === 'cancelado';
   const methodTitle = options[0]?.title || PAYMENT_METHODS[order.payment_method] || 'transferencia';
   const waHref = buildWhatsAppLink(paidMessage({ code: order.code, total: order.total, title: methodTitle }));
   const orderHref = `/pedido/${order.code}?t=${order.token}`;
-  const toProvince = delivery.id === 'provincia';
   const count = order.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
   return (
@@ -189,8 +188,8 @@ export default async function PagoPage({ searchParams }) {
                   <dt>Productos ({count})</dt>
                   <dd>{formatMoney(order.subtotal)}</dd>
                 </div>
-                <div className="chk-sum-row chk-sum-ship">
-                  <dt>Entrega</dt>
+                <div className={`chk-sum-row chk-sum-ship${Number(order.shipping_cost) > 0 ? ' is-cost' : ''}`}>
+                  <dt>Envío</dt>
                   <dd>{Number(order.shipping_cost) > 0 ? formatMoney(order.shipping_cost) : 'Gratis'}</dd>
                 </div>
                 <div className="chk-sum-row chk-sum-total">
@@ -200,17 +199,25 @@ export default async function PagoPage({ searchParams }) {
               </dl>
               <div className="chk-pay-ship">
                 <strong>{delivery.name}</strong>
-                {toProvince ? (
+                {delivery.type === 'agencia' ? (
                   <>
-                    <span>Shalom a {[order.district, order.province, order.department].filter(Boolean).join(', ')}</span>
-                    {order.reference ? <span>Agencia: {order.reference}</span> : null}
+                    <span>
+                      {delivery.courier || 'Agencia'} a{' '}
+                      {[order.district, order.province, order.department].filter(Boolean).join(', ')}
+                    </span>
+                    {order.reference ? (
+                      <span>
+                        {agencyLabel(delivery.courier)}: {order.reference}
+                      </span>
+                    ) : null}
                   </>
-                ) : (
+                ) : null}
+                {delivery.type === 'domicilio' ? (
                   <>
                     {order.address ? <span>{[order.address, order.district].filter(Boolean).join(', ')}</span> : null}
                     {order.reference ? <span>Referencia: {order.reference}</span> : null}
                   </>
-                )}
+                ) : null}
               </div>
             </section>
           </aside>

@@ -79,7 +79,7 @@ export default function OrderView({ order }) {
         </div>
       </div>
       <p className="muted small">
-        Entrega: {[order.district, order.province, order.department].filter(Boolean).join(', ')} · Pago:{' '}
+        Entrega: {[order.district, order.province, order.department].filter(Boolean).join(', ') || order.shipping_name} · Pago:{' '}
         {PAYMENT_METHODS[order.payment_method] || order.payment_method}
       </p>
       {/* Pago por Yape/Plin o transferencia aún sin validar: vuelve a los datos para pagar y al comprobante. */}

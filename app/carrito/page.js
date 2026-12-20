@@ -1,4 +1,5 @@
 import { getStoreConfig } from '@/lib/store-db';
+import { activeShippingOptions } from '@/lib/shipping.mjs';
 import SiteHeader from '../_store/SiteHeader';
 import SiteFooter from '../SiteFooter';
 import CheckoutSteps from '../_store/CheckoutSteps';
@@ -23,7 +24,11 @@ export default async function CarritoPage() {
             <CheckoutSteps current={0} />
           </div>
           <CartPage
-            shipping={config.shipping.options.map((o) => ({ id: o.id, name: o.name, price: Number(o.price) || 0 }))}
+            shipping={activeShippingOptions(config.shipping.options).map((o) => ({
+              id: o.id,
+              name: o.name,
+              price: Number(o.price) || 0,
+            }))}
             freeFrom={Number(config.shipping.freeFrom) || 0}
             payment={{
               yape: config.payment.yapeEnabled,

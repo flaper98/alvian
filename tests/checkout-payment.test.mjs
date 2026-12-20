@@ -25,7 +25,7 @@ const PAYMENT = {
 };
 
 test('medios de pago: Yape/Plin, cada cuenta con datos y siempre «Coordinar por WhatsApp»', () => {
-  const options = paymentOptions(PAYMENT, 'provincia');
+  const options = paymentOptions(PAYMENT, 'agencia');
   assert.deepEqual(
     options.map((o) => o.id),
     ['yape', 'banco-0', 'whatsapp'],
@@ -37,25 +37,37 @@ test('medios de pago: Yape/Plin, cada cuenta con datos y siempre «Coordinar por
   assert.equal(options[1].cci, '001157900023414835301');
 });
 
-test('medios de pago: contra entrega solo si está activo y es Pucallpa; nada activo → solo WhatsApp', () => {
+test('medios de pago: contra entrega solo si está activo y no es por agencia; nada activo → solo WhatsApp', () => {
   const cod = { ...PAYMENT, cashOnDeliveryEnabled: true };
-  assert.ok(paymentOptions(cod, 'pucallpa').some((o) => o.id === 'contraentrega'));
-  assert.ok(!paymentOptions(cod, 'provincia').some((o) => o.id === 'contraentrega'));
+  assert.ok(paymentOptions(cod, 'domicilio').some((o) => o.id === 'contraentrega'));
+  assert.ok(!paymentOptions(cod, 'agencia').some((o) => o.id === 'contraentrega'));
+  assert.ok(paymentOptions(cod, 'recojo').some((o) => o.id === 'contraentrega'));
+  assert.ok(!paymentOptions(cod, '').some((o) => o.id === 'contraentrega'));
   assert.deepEqual(
-    paymentOptions({ yapeEnabled: false, transferEnabled: false }, 'pucallpa').map((o) => o.id),
+    paymentOptions({ yapeEnabled: false, transferEnabled: false }, 'domicilio').map((o) => o.id),
     ['whatsapp'],
   );
   // Yape activo pero sin número: no se ofrece.
-  assert.ok(!paymentOptions({ yapeEnabled: true, yapeNumber: '' }, 'pucallpa').some((o) => o.id === 'yape'));
+  assert.ok(!paymentOptions({ yapeEnabled: true, yapeNumber: '' }, 'domicilio').some((o) => o.id === 'yape'));
+});
+
+test('«Coordinar por WhatsApp» se puede apagar en el panel', () => {
+  const off = { ...PAYMENT, whatsappEnabled: false };
+  assert.deepEqual(
+    paymentOptions(off, 'agencia').map((o) => o.id),
+    ['yape', 'banco-0'],
+  );
+  assert.equal(findPaymentOption(off, 'agencia', 'whatsapp'), null);
+  assert.deepEqual(paymentOptions({ whatsappEnabled: false }, 'agencia'), []);
 });
 
 test('el servidor busca la opción elegida de nuevo (una que ya no existe no vale)', () => {
-  assert.equal(findPaymentOption(PAYMENT, 'pucallpa', 'banco-0').method, 'transfer');
-  assert.equal(findPaymentOption(PAYMENT, 'pucallpa', 'banco-1'), null);
-  assert.equal(findPaymentOption(PAYMENT, 'pucallpa', 'contraentrega'), null);
-  assert.equal(findPaymentOption(PAYMENT, 'pucallpa', 'whatsapp').method, 'whatsapp');
+  assert.equal(findPaymentOption(PAYMENT, 'domicilio', 'banco-0').method, 'transfer');
+  assert.equal(findPaymentOption(PAYMENT, 'domicilio', 'banco-1'), null);
+  assert.equal(findPaymentOption(PAYMENT, 'domicilio', 'contraentrega'), null);
+  assert.equal(findPaymentOption(PAYMENT, 'domicilio', 'whatsapp').method, 'whatsapp');
   assert.deepEqual(
-    optionsForOrder(PAYMENT, 'pucallpa', 'transfer').map((o) => o.bank),
+    optionsForOrder(PAYMENT, 'domicilio', 'transfer').map((o) => o.bank),
     ['BBVA'],
   );
 });

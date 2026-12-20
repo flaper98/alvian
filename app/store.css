@@ -2352,6 +2352,92 @@ body:has(.sticky-buy.show) .whatsapp-fab {
   padding: 0.45rem 0.8rem;
 }
 
+/* Tienda → Envíos: una tarjeta por forma de entrega. */
+.ship-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fbfaf7;
+}
+
+.ship-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+/* Los campos no se salen de la tarjeta (en celular tampoco). */
+.ship-editor input:not([type='checkbox']),
+.ship-editor select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.ship-editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+.ship-editor-head .checkbox-row {
+  flex: 1 1 auto;
+}
+
+.ship-editor-type select {
+  min-width: 190px;
+}
+
+.ship-editor-tools {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.ship-editor-tools button {
+  padding: 0.4rem 0.75rem;
+}
+
+.ship-editor-nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.6rem;
+}
+
+.ship-editor-type-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding-top: 0.7rem;
+  border-top: 1px dashed var(--border);
+}
+
+.ship-editor-type-fields[hidden] {
+  display: none;
+}
+
+.ship-editor .hint,
+.ship-editor-note {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .ship-editor .grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ship-editor-nums {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .ship-editor-nums label:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 720px) {
   .repeater-row,
   .repeater-ship {

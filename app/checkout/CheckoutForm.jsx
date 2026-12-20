@@ -6,8 +6,6 @@ import { placeOrderAction } from '@/lib/store-actions';
 import { formatMoney } from '@/lib/store-config';
 import {
   CHECKOUT_STEP_FIELDS,
-  DELIVERY,
-  PUCALLPA_DISTRICTS,
   checkOrderForm,
   departmentsOf,
   districtsOf,
@@ -16,7 +14,7 @@ import {
   provincesOf,
 } from '@/lib/checkout-whatsapp.mjs';
 import { PAYMENT_GROUPS, paymentOptions } from '@/lib/checkout-payment.mjs';
-import { SHALOM_AGENCIES_URL } from '@/lib/shalom';
+import { agencyLabel, arrivalText, findShippingOption, shippingCost } from '@/lib/shipping.mjs';
 import { optimizedUrl } from '../SiteImage';
 import { cartKey, useCart } from '../_store/CartProvider';
 import { CheckoutStepBar, IconChatBubble } from './CheckoutChrome';
@@ -63,10 +61,24 @@ function IconInfo() {
   );
 }
 
-const OPTIONS = [
-  { ...DELIVERY.pucallpa, Icon: IconPin },
-  { ...DELIVERY.provincia, Icon: IconTruck },
-];
+function IconStore() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9.5 5.5 4h13L20 9.5" />
+      <path d="M4 9.5h16v1a2.7 2.7 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0 2.7 2.7 0 0 1-5.3 0z" />
+      <path d="M5.5 13v7h13v-7" />
+      <path d="M10 20v-4h4v4" />
+    </svg>
+  );
+}
+
+/** Ícono de cada tipo de entrega (Tienda → Envíos). */
+const SHIP_ICONS = { domicilio: IconPin, agencia: IconTruck, recojo: IconStore };
+
+/** "Gratis" o "S/ 20.00". */
+function priceLabel(cost) {
+  return cost > 0 ? formatMoney(cost) : 'Gratis';
+}
 
 const LAST_STEP = CHECKOUT_STEP_FIELDS.length - 1;
 
@@ -186,17 +198,20 @@ function TextField({ label, field, value, invalid, onChange, hint, multiline = f
 }
 
 /**
- * Checkout por pasos: 1) dónde lo recibe (Pucallpa u otra ciudad), 2) la
- * dirección (a domicilio en Pucallpa) o la agencia Shalom (otra ciudad),
- * 3) sus datos y 4) el resumen. Al final elige cómo pagar (Yape/Plin,
- * transferencia… lo que esté activo en /admin/tienda, o coordinar por
- * WhatsApp). La web no cobra con tarjeta: el servidor guarda el pedido y lleva
- * a los datos para pagar y subir el comprobante, o abre WhatsApp.
+ * Checkout por pasos: 1) dónde lo recibe (las formas de entrega activas en
+ * /admin/tienda → Envíos), 2) la dirección (a domicilio), la agencia donde lo
+ * recoge (por agencia) o cómo es el recojo, 3) sus datos y 4) el resumen. Al
+ * final elige cómo pagar (Yape/Plin, transferencia… lo que esté activo en
+ * /admin/tienda → Pagos). La web no cobra con tarjeta: el servidor guarda el
+ * pedido y lleva a los datos para pagar y subir el comprobante, o abre WhatsApp.
  */
-export default function CheckoutForm({ payment }) {
+export default function CheckoutForm({ payment, shippingOptions = [], freeFrom = 0 }) {
   const { items, subtotal, ready, setQty } = useCart();
   const [state, formAction, pending] = useActionState(placeOrderAction, { error: null });
-  const [form, setForm] = useState(EMPTY_FORM);
+  // Con una sola forma de entrega ya va elegida.
+  const [form, setForm] = useState(() =>
+    shippingOptions.length === 1 ? { ...EMPTY_FORM, ship: shippingOptions[0].id } : EMPTY_FORM,
+  );
   const [step, setStep] = useState(0);
   // Pasos en los que ya tocó «Continuar»: recién ahí se marcan los errores.
   const [tried, setTried] = useState([]);
@@ -207,9 +222,14 @@ export default function CheckoutForm({ payment }) {
   const dialogRef = useRef(null);
   const shownStep = useRef(step);
 
-  // La lista de distritos (≈26 KB) se carga solo si es otra ciudad.
+  // La forma de entrega elegida (o null).
+  const delivery = findShippingOption(shippingOptions, form.ship);
+  const shipType = delivery?.type || '';
+  const byAgency = shipType === 'agencia';
+
+  // La lista de distritos del Perú (≈26 KB) se carga solo si es por agencia.
   useEffect(() => {
-    if (form.ship !== 'provincia' || ubigeo) return;
+    if (!byAgency || ubigeo) return;
     let alive = true;
     import('@/lib/ubigeo-peru.json').then((module) => {
       if (alive) setUbigeo(module.default);
@@ -217,7 +237,7 @@ export default function CheckoutForm({ payment }) {
     return () => {
       alive = false;
     };
-  }, [form.ship, ubigeo]);
+  }, [byAgency, ubigeo]);
 
   // Al cambiar de paso: arriba de la página y el foco en el título del paso.
   useEffect(() => {
@@ -233,17 +253,19 @@ export default function CheckoutForm({ payment }) {
   }, [state]);
 
   const set = (patch) => setForm((current) => ({ ...current, ...patch }));
-  const stepCheck = checkOrderForm(form, ubigeo, CHECKOUT_STEP_FIELDS[step]);
+  const checkWith = { options: shippingOptions, ubigeo };
+  const stepCheck = checkOrderForm(form, { ...checkWith, fields: CHECKOUT_STEP_FIELDS[step] });
   const showErrors = tried.includes(step) && !stepCheck.ok;
   const invalid = (field) => (showErrors && stepCheck.invalid[field] ? 'true' : 'false');
   // Los errores del servidor (p. ej. un perfume ya no está) salen en el selector de pago.
   const alertText = showErrors ? stepCheck.message : '';
   const count = items.reduce((sum, item) => sum + item.qty, 0);
   const cartJson = JSON.stringify(items.map((i) => ({ id: i.id, qty: i.qty, ml: i.ml || null })));
-  const toProvince = form.ship === 'provincia';
-  const delivery = toProvince ? DELIVERY.provincia : DELIVERY.pucallpa;
-  const options = paymentOptions(payment, form.ship);
-  const chosen = options.find((option) => option.id === pay) || null;
+  const shipPrice = delivery ? shippingCost(delivery, subtotal, freeFrom) : 0;
+  const total = subtotal + shipPrice;
+  const options = paymentOptions(payment, shipType);
+  const chosen = options.find((item) => item.id === pay) || null;
+  const courier = delivery?.courier || '';
 
   function markTried(index) {
     setTried((current) => (current.includes(index) ? current : [...current, index]));
@@ -270,7 +292,7 @@ export default function CheckoutForm({ payment }) {
 
   /** Revisa todo el formulario; si falta algo, lleva al paso y al campo. */
   function checkAll() {
-    const full = checkOrderForm(form, ubigeo);
+    const full = checkOrderForm(form, checkWith);
     if (full.ok) return true;
     dialogRef.current?.close();
     const target = firstStepWithErrors(full.invalid);
@@ -329,9 +351,10 @@ export default function CheckoutForm({ payment }) {
       </button>
     ) : null;
 
-  const place = toProvince
+  const place = byAgency
     ? [form.district, form.province, form.department].filter(Boolean).join(', ')
     : form.district;
+  const agency = agencyLabel(courier);
 
   return (
     <>
@@ -340,41 +363,47 @@ export default function CheckoutForm({ payment }) {
         <h1 className="sr-only">Finalizar pedido</h1>
         <input type="hidden" name="cart" value={cartJson} />
         <input type="hidden" name="ship" value={form.ship} />
-        <input type="hidden" name="district" value={form.district} />
         <input type="hidden" name="name" value={form.name} />
         <input type="hidden" name="phone" value={form.phone} />
         <input type="hidden" name="terms" value={form.terms ? 'on' : ''} />
-        {toProvince ? (
+        {shipType === 'domicilio' ? (
           <>
-            <input type="hidden" name="department" value={form.department} />
-            <input type="hidden" name="province" value={form.province} />
-            <input type="hidden" name="agency" value={form.agency} />
-            <input type="hidden" name="doc" value={form.doc} />
-          </>
-        ) : (
-          <>
+            <input type="hidden" name="district" value={form.district} />
             <input type="hidden" name="address" value={form.address} />
             <input type="hidden" name="reference" value={form.reference} />
           </>
-        )}
+        ) : null}
+        {byAgency ? (
+          <>
+            <input type="hidden" name="department" value={form.department} />
+            <input type="hidden" name="province" value={form.province} />
+            <input type="hidden" name="district" value={form.district} />
+            <input type="hidden" name="agency" value={form.agency} />
+            {delivery.askDoc ? <input type="hidden" name="doc" value={form.doc} /> : null}
+          </>
+        ) : null}
         <input type="text" name="website" className="chk-hp" tabIndex={-1} autoComplete="off" aria-hidden="true" />
 
         <div className="chk-col-main">
           <section className="chk-card chk-step-card" aria-labelledby="chk-step-title">
             {step === 0 ? (
               <>
-                {heading('¿Dónde recibes tu pedido?', 'Elige tu ciudad y te decimos cómo te llega.')}
+                {heading('¿Dónde recibes tu pedido?', 'Elige una opción y te decimos cómo te llega.')}
                 <fieldset className={`chk-options${invalid('ship') === 'true' ? ' is-invalid' : ''}`}>
                   <legend className="sr-only">Dónde recibes tu pedido</legend>
-                  {OPTIONS.map(({ id, place: title, detail, Icon }, index) => {
-                    const on = form.ship === id;
+                  {shippingOptions.map((item, index) => {
+                    const on = form.ship === item.id;
+                    const Icon = SHIP_ICONS[item.type] || IconPin;
                     return (
-                      <div className={`chk-opt${on ? ' is-on' : ''}`} key={id}>
+                      <div className={`chk-opt${on ? ' is-on' : ''}`} key={item.id}>
                         <label className="chk-opt-label">
                           <span className="chk-opt-head">
                             <Icon />
-                            <span className="chk-opt-title">{title}</span>
-                            <span className="chk-free">Gratis</span>
+                            <span className="chk-opt-title">{item.title}</span>
+                            {(() => {
+                              const cost = shippingCost(item, subtotal, freeFrom);
+                              return <span className={cost > 0 ? 'chk-cost' : 'chk-free'}>{priceLabel(cost)}</span>;
+                            })()}
                           </span>
                           <span className="chk-opt-line">
                             <input
@@ -382,18 +411,18 @@ export default function CheckoutForm({ payment }) {
                               className="chk-radio"
                               type="radio"
                               name="ship-choice"
-                              value={id}
+                              value={item.id}
                               checked={on}
-                              onChange={() => chooseShip(id)}
+                              onChange={() => chooseShip(item.id)}
                             />
-                            <span>{detail}</span>
+                            <span>{[item.detail, arrivalText(item)].filter(Boolean).join(' ')}</span>
                           </span>
                         </label>
 
-                        {on && id === 'pucallpa' ? (
+                        {on && item.type === 'domicilio' && item.districts.length ? (
                           <fieldset className={`chk-chips${invalid('district') === 'true' ? ' is-invalid' : ''}`}>
                             <legend>¿En qué distrito?</legend>
-                            {PUCALLPA_DISTRICTS.map((district, i) => (
+                            {item.districts.map((district, i) => (
                               <label className={`chk-chip${form.district === district ? ' is-on' : ''}`} key={district}>
                                 <input
                                   id={i === 0 ? 'chk-district' : undefined}
@@ -410,7 +439,20 @@ export default function CheckoutForm({ payment }) {
                           </fieldset>
                         ) : null}
 
-                        {on && id === 'provincia' ? (
+                        {on && item.type === 'domicilio' && !item.districts.length ? (
+                          <div className="chk-fields">
+                            <TextField
+                              label="¿En qué distrito?"
+                              field="district"
+                              value={form.district}
+                              invalid={invalid('district')}
+                              onChange={(district) => set({ district })}
+                              maxLength={80}
+                            />
+                          </div>
+                        ) : null}
+
+                        {on && item.type === 'agencia' ? (
                           <div className="chk-geo">
                             <GeoSelect
                               label="Departamento"
@@ -441,6 +483,10 @@ export default function CheckoutForm({ payment }) {
                             />
                           </div>
                         ) : null}
+
+                        {on && item.type === 'recojo' && item.pickup ? (
+                          <p className="chk-opt-note">{item.pickup}</p>
+                        ) : null}
                       </div>
                     );
                   })}
@@ -448,7 +494,7 @@ export default function CheckoutForm({ payment }) {
               </>
             ) : null}
 
-            {step === 1 && !toProvince ? (
+            {step === 1 && shipType === 'domicilio' ? (
               <>
                 {heading('Envío a domicilio', `¿A qué dirección te lo llevamos en ${form.district}?`)}
                 <div className="chk-fields">
@@ -475,37 +521,52 @@ export default function CheckoutForm({ payment }) {
                 </div>
                 <p className="chk-info">
                   <IconInfo />
-                  <span>Te escribimos por WhatsApp para coordinar la hora de entrega.</span>
+                  <span>{arrivalText(delivery)} Te escribimos por WhatsApp para coordinar la hora de entrega.</span>
                 </p>
               </>
             ) : null}
 
-            {step === 1 && toProvince ? (
+            {step === 1 && byAgency ? (
               <>
-                {heading('Agencia Shalom', `Te lo enviamos por Shalom a ${place}. Lo recoges en la agencia con tu DNI.`)}
+                {heading(
+                  agency,
+                  `Te lo enviamos por ${courier || 'agencia'} a ${place}. Lo recoges en la agencia${delivery.askDoc ? ' con tu DNI' : ''}.`,
+                )}
                 <div className="chk-fields">
                   <TextField
                     multiline
                     rows={3}
-                    label="Dirección exacta de tu agencia Shalom más cercana"
+                    label={`Dirección exacta de tu agencia${courier ? ` ${courier}` : ''} más cercana`}
                     field="agency"
                     value={form.agency}
                     invalid={invalid('agency')}
-                    onChange={(agency) => set({ agency })}
-                    placeholder="Ej.: Agencia Shalom Iquitos, Av. Quiñones 1234"
+                    onChange={(value) => set({ agency: value })}
+                    placeholder={`Ej.: Agencia ${courier || 'Shalom'} Iquitos, Av. Quiñones 1234`}
                     maxLength={250}
                     hint="Escribe el nombre y la dirección de la agencia donde quieres recogerlo."
                   />
                 </div>
-                <p className="chk-hint">
-                  ¿No sabes cuál es la más cercana?{' '}
-                  <a className="chk-link" href={SHALOM_AGENCIES_URL} target="_blank" rel="noopener noreferrer">
-                    Búscala en el mapa de agencias de Shalom
-                  </a>
-                </p>
+                {delivery.agenciesUrl ? (
+                  <p className="chk-hint">
+                    ¿No sabes cuál es la más cercana?{' '}
+                    <a className="chk-link" href={delivery.agenciesUrl} target="_blank" rel="noopener noreferrer">
+                      Búscala en el mapa de agencias{courier ? ` de ${courier}` : ''}
+                    </a>
+                  </p>
+                ) : null}
                 <p className="chk-info">
                   <IconInfo />
-                  <span>Llega en 2 a 5 días hábiles. Te avisamos por WhatsApp cuando esté en la agencia.</span>
+                  <span>{arrivalText(delivery)} Te avisamos por WhatsApp cuando esté en la agencia.</span>
+                </p>
+              </>
+            ) : null}
+
+            {step === 1 && shipType === 'recojo' ? (
+              <>
+                {heading(delivery.name, 'Lo recoges tú: no necesitas escribir una dirección.')}
+                <p className="chk-info">
+                  <IconInfo />
+                  <span>{delivery.pickup || 'Coordinamos contigo por WhatsApp dónde y cuándo recogerlo.'}</span>
                 </p>
               </>
             ) : null}
@@ -514,7 +575,11 @@ export default function CheckoutForm({ payment }) {
               <>
                 {heading(
                   'Tus datos',
-                  toProvince ? 'Los datos de quien recoge el pedido en Shalom.' : '¿Quién recibe el pedido?',
+                  byAgency
+                    ? `Los datos de quien recoge el pedido en ${courier || 'la agencia'}.`
+                    : shipType === 'recojo'
+                      ? '¿Quién recoge el pedido?'
+                      : '¿Quién recibe el pedido?',
                 )}
                 <div className="chk-fields">
                   <TextField
@@ -539,7 +604,7 @@ export default function CheckoutForm({ payment }) {
                     placeholder="987 654 321"
                     maxLength={15}
                   />
-                  {toProvince ? (
+                  {byAgency && delivery.askDoc ? (
                     <TextField
                       label="DNI"
                       field="doc"
@@ -549,7 +614,7 @@ export default function CheckoutForm({ payment }) {
                       inputMode="numeric"
                       placeholder="12345678"
                       maxLength={12}
-                      hint="Shalom lo pide para entregarte el paquete."
+                      hint={`${courier || 'La agencia'} lo pide para entregarte el paquete.`}
                     />
                   ) : null}
                 </div>
@@ -558,43 +623,48 @@ export default function CheckoutForm({ payment }) {
 
             {step === LAST_STEP ? (
               <>
-                {heading('Revisa y confirma', 'Si todo está bien, confírmalo por WhatsApp.')}
+                {heading('Revisa y confirma', 'Si todo está bien, confirma tu pedido y elige cómo pagar.')}
                 <dl className="chk-review">
                   <div className="chk-review-row">
                     <dt>Entrega</dt>
                     <dd>
                       <strong>
-                        {delivery.name} · <span className="chk-free">Gratis</span>
+                        {delivery?.name} ·{' '}
+                        <span className={shipPrice > 0 ? 'chk-cost' : 'chk-free'}>{priceLabel(shipPrice)}</span>
                       </strong>
-                      <span>{toProvince ? `Shalom a ${place}` : `Distrito: ${place}`}</span>
+                      {byAgency ? <span>{`${courier || 'Agencia'} a ${place}`}</span> : null}
+                      {shipType === 'domicilio' ? <span>Distrito: {place}</span> : null}
+                      {shipType === 'recojo' && delivery.pickup ? <span>{delivery.pickup}</span> : null}
                     </dd>
                     <button type="button" className="chk-change" onClick={() => goTo(0)}>
                       Cambiar
                     </button>
                   </div>
-                  <div className="chk-review-row">
-                    <dt>{toProvince ? 'Agencia Shalom' : 'Dirección'}</dt>
-                    <dd>
-                      {toProvince ? (
-                        <span>{form.agency}</span>
-                      ) : (
-                        <>
-                          <span>{form.address}</span>
-                          <span>Referencia: {form.reference}</span>
-                        </>
-                      )}
-                    </dd>
-                    <button type="button" className="chk-change" onClick={() => goTo(1)}>
-                      Cambiar
-                    </button>
-                  </div>
+                  {shipType === 'domicilio' || byAgency ? (
+                    <div className="chk-review-row">
+                      <dt>{byAgency ? agency : 'Dirección'}</dt>
+                      <dd>
+                        {byAgency ? (
+                          <span>{form.agency}</span>
+                        ) : (
+                          <>
+                            <span>{form.address}</span>
+                            <span>Referencia: {form.reference}</span>
+                          </>
+                        )}
+                      </dd>
+                      <button type="button" className="chk-change" onClick={() => goTo(1)}>
+                        Cambiar
+                      </button>
+                    </div>
+                  ) : null}
                   <div className="chk-review-row">
                     <dt>Tus datos</dt>
                     <dd>
                       <span>{form.name}</span>
                       <span>
                         {formatPhone(form.phone)}
-                        {toProvince && form.doc ? ` · DNI ${form.doc}` : ''}
+                        {byAgency && delivery.askDoc && form.doc ? ` · DNI ${form.doc}` : ''}
                       </span>
                     </dd>
                     <button type="button" className="chk-change" onClick={() => goTo(2)}>
@@ -671,7 +741,7 @@ export default function CheckoutForm({ payment }) {
                 Elige cómo pagar
               </h2>
               <p className="chk-step-lead">
-                Total a pagar: <strong>{formatMoney(subtotal)}</strong>
+                Total a pagar: <strong>{formatMoney(total)}</strong>
               </p>
             </div>
             <button
@@ -748,13 +818,13 @@ export default function CheckoutForm({ payment }) {
                 <dt>Productos ({count})</dt>
                 <dd>{formatMoney(subtotal)}</dd>
               </div>
-              <div className="chk-sum-row chk-sum-ship">
-                <dt>Entrega</dt>
-                <dd>Gratis</dd>
+              <div className={`chk-sum-row chk-sum-ship${delivery && !shipPrice ? '' : ' is-cost'}`}>
+                <dt>Envío</dt>
+                <dd>{delivery ? priceLabel(shipPrice) : 'Elige dónde lo recibes'}</dd>
               </div>
               <div className="chk-sum-row chk-sum-total">
                 <dt>Total</dt>
-                <dd>{formatMoney(subtotal)}</dd>
+                <dd>{formatMoney(total)}</dd>
               </div>
             </dl>
           </section>

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getDecantOffers, listPerfumes } from '@/lib/db';
 import { getStoreConfig, listPublicFaqs } from '@/lib/store-db';
 import { formatMoney, paymentMethodsText } from '@/lib/store-config';
+import { activeShippingOptions, daysText } from '@/lib/shipping.mjs';
 import { slugify } from '@/lib/slug';
 import { brandSlug, perfumeBrand } from '@/lib/brands';
 import { guidesForPerfume } from '@/lib/guides';
@@ -105,7 +106,9 @@ export default async function PerfumePage({ params }) {
   ]);
   const decants = decantOffers.get(perfume.id) || [];
   const paymentText = paymentMethodsText(config.payment);
-  const localFree = config.shipping.options.some((o) => o.local && !(Number(o.price) > 0));
+  // Formas de entrega activas en Tienda → Envíos.
+  const shippingOptions = activeShippingOptions(config.shipping.options);
+  const localFree = shippingOptions.some((o) => o.type !== 'agencia' && !(Number(o.price) > 0));
 
   const brand = perfumeBrand(perfume);
   const guides = guidesForPerfume(slug);
@@ -250,9 +253,9 @@ export default async function PerfumePage({ params }) {
               </summary>
               <div className="acc-b">
                 <ul className="plain">
-                  {config.shipping.options.map((o) => (
+                  {shippingOptions.map((o) => (
                     <li key={o.id}>
-                      <strong>{o.name}</strong> — {o.detail} ·{' '}
+                      <strong>{o.name}</strong> — llega {daysText(o)} ·{' '}
                       {Number(o.price) > 0 ? formatMoney(o.price) : 'Gratis'}
                     </li>
                   ))}

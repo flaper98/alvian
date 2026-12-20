@@ -9,6 +9,7 @@ import {
 } from '@/lib/store-actions';
 import { ORDER_STATUSES, PAYMENT_METHODS, formatMoney } from '@/lib/store-config';
 import { SHIPMENT_STATUSES } from '@/lib/shalom';
+import { agencyLabel, deliveryOfOrder } from '@/lib/shipping.mjs';
 
 function whatsappLink(phone, text) {
   let digits = String(phone || '').replace(/\D/g, '');
@@ -62,6 +63,7 @@ export default function WebOrderCard({ order, role }) {
   }
 
   const message = (STATUS_MESSAGES[order.status] || STATUS_MESSAGES.pendiente)(order);
+  const delivery = deliveryOfOrder(order);
 
   return (
     <li className={`web-order status-border-${order.status}`}>
@@ -119,10 +121,10 @@ export default function WebOrderCard({ order, role }) {
                 <li>
                   {[order.address, order.district, order.province, order.department].filter(Boolean).join(', ')}
                 </li>
-                {/* Sin dirección = envío a provincia: la referencia es la agencia de Shalom. */}
+                {/* Envío por agencia: la referencia es la agencia donde lo recoge. */}
                 {order.reference ? (
                   <li>
-                    {order.address ? 'Ref' : 'Agencia Shalom'}: {order.reference}
+                    {delivery.type === 'agencia' ? agencyLabel(delivery.courier) : 'Ref'}: {order.reference}
                   </li>
                 ) : null}
                 {order.customer_notes ? <li>Nota: {order.customer_notes}</li> : null}
