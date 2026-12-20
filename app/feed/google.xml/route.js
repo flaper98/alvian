@@ -2,6 +2,8 @@ import { listPerfumes } from '@/lib/db';
 import { slugify } from '@/lib/slug';
 import { perfumeBrand } from '@/lib/brands';
 import { SITE_URL, isInStore } from '@/lib/seo';
+import { getStoreConfig } from '@/lib/store-db';
+import { DEFAULT_RESERVE, FEED_AVAILABILITY, normalizeReserve, stockStatus } from '@/lib/reserve.mjs';
 
 // Feed de productos para Google Merchant Center (fichas gratuitas de Shopping).
 // Google lo descarga una vez al día desde https://alvianfragancias.com/feed/google.xml.
@@ -9,7 +11,6 @@ import { SITE_URL, isInStore } from '@/lib/seo';
 export const revalidate = 3600;
 
 const GENDERS = { hombre: 'male', mujer: 'female', unisex: 'unisex' };
-const BACKORDER_DAYS = 7;
 
 const escapeXml = (value) =>
   String(value ?? '').replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]);
@@ -17,9 +18,10 @@ const escapeXml = (value) =>
 const absolute = (url) => (/^https?:\/\//i.test(url) ? url : `${SITE_URL}${url.startsWith('/') ? '' : '/'}${url}`);
 const price = (value) => `${Number(value).toFixed(2)} PEN`;
 
-function item(perfume) {
+function item(perfume, reserve) {
   const brand = perfumeBrand(perfume);
-  const inStock = Number(perfume.stock) > 0;
+  // Sin stock: «backorder» (se reserva) con la fecha en que llegaría, u «out_of_stock».
+  const status = stockStatus(perfume.stock, reserve);
   const compare = Number(perfume.compare_price) || 0;
   const onSale = compare > Number(perfume.price);
   const description =
@@ -31,11 +33,10 @@ function item(perfume) {
     ['g:description', description.slice(0, 4900)],
     ['g:link', `${SITE_URL}/perfume/${slugify(perfume.name)}`],
     ['g:image_link', absolute(perfume.image_url)],
-    // Sin stock se vende por encargo: Google lo pide como "backorder" con fecha estimada.
-    ['g:availability', inStock ? 'in_stock' : 'backorder'],
-    ...(inStock
-      ? []
-      : [['g:availability_date', new Date(Date.now() + BACKORDER_DAYS * 86400000).toISOString().slice(0, 10)]]),
+    ['g:availability', FEED_AVAILABILITY[status]],
+    ...(status === 'reserva'
+      ? [['g:availability_date', new Date(Date.now() + reserve.daysMax * 86400000).toISOString().slice(0, 10)]]
+      : []),
     ['g:price', price(onSale ? compare : perfume.price)],
     ...(onSale ? [['g:sale_price', price(perfume.price)]] : []),
     ['g:condition', 'new'],
@@ -52,8 +53,10 @@ function item(perfume) {
 
 export async function GET() {
   let perfumes = [];
+  let reserve = DEFAULT_RESERVE;
   try {
     perfumes = (await listPerfumes()).filter(isInStore);
+    reserve = normalizeReserve((await getStoreConfig()).reserve);
   } catch (error) {
     // Sin base al compilar se genera vacío; en producción el error se propaga
     // para no guardar en caché un feed sin productos.
@@ -65,7 +68,7 @@ export async function GET() {
     <title>Alvian Perfumes</title>
     <link>${SITE_URL}</link>
     <description>Perfumes árabes originales con envíos a todo el Perú</description>
-${perfumes.map(item).join('\n')}
+${perfumes.map((perfume) => item(perfume, reserve)).join('\n')}
   </channel>
 </rss>
 `;

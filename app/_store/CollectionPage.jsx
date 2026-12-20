@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SITE_URL, jsonLdHtml } from '@/lib/seo';
 import { slugify } from '@/lib/slug';
+import { getStoreConfig } from '@/lib/store-db';
 import PerfumeCard from '../PerfumeCard';
 import SiteFooter from '../SiteFooter';
 import WhatsAppFloatingButton from '../WhatsAppFloatingButton';
@@ -12,7 +13,9 @@ import { HowToBuy } from './sections';
  * otras colecciones. Incluye los datos estructurados para Google (lista de
  * productos + migas de pan).
  */
-export default function CollectionPage({ eyebrow, title, intro, path, perfumes, crumbs, related }) {
+export default async function CollectionPage({ eyebrow, title, intro, path, perfumes, crumbs, related }) {
+  // Para «Agotado» / «Reservar» en las tarjetas (Tienda → Ajustes).
+  const { reserve } = await getStoreConfig();
   const url = `${SITE_URL}${path}`;
   const itemListJsonLd = {
     '@context': 'https://schema.org',
@@ -78,7 +81,7 @@ export default function CollectionPage({ eyebrow, title, intro, path, perfumes, 
           ) : (
             <div className="sf-grid">
               {perfumes.map((perfume, i) => (
-                <PerfumeCard key={perfume.id} perfume={perfume} preload={i < 4} />
+                <PerfumeCard key={perfume.id} perfume={perfume} reserve={reserve} preload={i < 4} />
               ))}
             </div>
           )}

@@ -69,11 +69,16 @@ export default function WebOrderCard({ order, role }) {
 
   const message = (STATUS_MESSAGES[order.status] || STATUS_MESSAGES.pendiente)(order);
   const delivery = deliveryOfOrder(order);
+  // Perfumes que no había en el almacén al comprar: hay que pedirlos al proveedor.
+  const reserved = order.items.filter((item) => Number(item.reserved_qty) > 0);
 
   return (
     <li className={`web-order status-border-${order.status}`}>
       <button type="button" className="web-order-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span className="web-order-code">{order.code}</span>
+        <span className="web-order-code">
+          {order.code}
+          {reserved.length ? <span className="web-order-reserve">Reserva</span> : null}
+        </span>
         <span className={`status status-${order.status}`}>{ORDER_STATUSES[order.status]}</span>
         <span className="web-order-name">{order.customer_name}</span>
         <span className="web-order-total">{formatMoney(order.total)}</span>
@@ -89,6 +94,11 @@ export default function WebOrderCard({ order, role }) {
                 {order.items.map((item) => (
                   <li key={item.id}>
                     {item.quantity} × {item.name} — {formatMoney(item.line_total)}
+                    {Number(item.reserved_qty) > 0 ? (
+                      <span className="web-order-reserve">
+                        Reserva: pedir {item.reserved_qty} al proveedor
+                      </span>
+                    ) : null}
                   </li>
                 ))}
                 <li>

@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { formatMoney } from '@/lib/store-config';
+import { reserveNote } from '@/lib/reserve.mjs';
 import { optimizedUrl } from '../SiteImage';
 import { cartKey, useCart } from '../_store/CartProvider';
 import { IconArrow, IconBag, IconCheck, IconLock, IconMinus, IconPlus, IconShield, IconTruck } from '../_store/icons';
 
 /**
  * Carrito en página completa: tabla de productos con cantidades y un resumen
- * del pedido. Se compra sin registrarse: en el siguiente paso solo se piden
- * los datos de entrega.
+ * del pedido. Los perfumes sin stock en el almacén salen como reserva (con
+ * cuándo llegan). En el siguiente paso se piden los datos de entrega.
  */
 export default function CartPage({ shipping, freeFrom, payment }) {
   const { items, count, subtotal, ready, setQty, clear } = useCart();
@@ -53,6 +54,9 @@ export default function CartPage({ shipping, freeFrom, payment }) {
                 <div>
                   <Link href={`/perfume/${item.slug}`}>{item.name}</Link>
                   <small>{item.ml ? 'Frasquito de vidrio con atomizador' : 'Frasco completo'}</small>
+                  {!item.ml && reserveNote(item.available, item.qty, item.reserveDays) ? (
+                    <small className="cart-line-reserve">{reserveNote(item.available, item.qty, item.reserveDays)}</small>
+                  ) : null}
                 </div>
               </div>
               <span className="cart-line-price" role="cell" data-label="Precio">

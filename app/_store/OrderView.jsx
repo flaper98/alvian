@@ -2,6 +2,7 @@ import { buildWhatsAppLink } from '@/lib/whatsapp';
 import { ORDER_FLOW, ORDER_STATUSES, PAYMENT_METHODS, formatMoney, orderFlowIndex } from '@/lib/store-config';
 import { SHALOM_TRACK_URL, SHIPMENT_STATUSES } from '@/lib/shalom';
 import WhatsAppIcon from '../WhatsAppIcon';
+import { orderItemReserveText } from '@/lib/reserve.mjs';
 import { IconTruck } from './icons';
 
 export default function OrderView({ order }) {
@@ -65,6 +66,8 @@ export default function OrderView({ order }) {
           <div className="row-between" key={item.id ?? item.name}>
             <span>
               {item.quantity} × {item.name}
+              {/* Sin stock en el almacén al comprar: se pidió al proveedor. */}
+              {orderItemReserveText(item) ? <span className="order-reserve">{orderItemReserveText(item)}</span> : null}
             </span>
             <span>{formatMoney(item.line_total ?? item.lineTotal)}</span>
           </div>

@@ -265,3 +265,26 @@ test('mensaje de WhatsApp: con envío cobrado, agencia de otra empresa y recojo'
   assert.ok(!pickup.includes('Envío:'));
   assert.ok(pickup.endsWith('Celular: 912 345 678\nEntrega: Recojo en tienda'));
 });
+
+test('mensaje de WhatsApp: marca los perfumes en reserva', () => {
+  const order = {
+    code: 'ALV-00099',
+    items: [
+      { quantity: 1, name: 'Asad', line_total: '159.00', reserved_qty: 1 },
+      { quantity: 3, name: 'Yara', line_total: '447.00', reserved_qty: 1 },
+      { quantity: 1, name: '9PM', line_total: '169.00', reserved_qty: 0 },
+    ],
+    shipping_cost: '0',
+    total: '775.00',
+    customer_name: 'Ana Ruiz',
+    phone: '912345678',
+    shipping_name: 'Delivery en Pucallpa',
+    ship_type: 'domicilio',
+    district: 'Callería',
+    address: 'Jr. Los Cedros 245',
+  };
+  const message = orderMessageFromOrder(order);
+  assert.ok(
+    message.includes('• 1 x Asad (reserva) — S/ 159.00\n• 3 x Yara (1 en reserva) — S/ 447.00\n• 1 x 9PM — S/ 169.00'),
+  );
+});

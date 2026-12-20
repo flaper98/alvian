@@ -12,9 +12,12 @@ const NEW_DAYS = 30;
  * Tarjeta de producto de la tienda: foto cuadrada con fondo tenue, etiquetas
  * (Top ventas = destacado, % frente al precio regular, Nuevo), género, nombre,
  * marca, precio online + precio regular y botón «Agregar» que pasa a «Agregado».
+ * Sin stock en el almacén: etiqueta «Agotado» y botón «Reservar» (o «Agotado»
+ * apagado si las reservas están desactivadas). `reserve`: config.reserve.
  */
-export default function PerfumeCard({ perfume, preload = false }) {
-  const product = toCartProduct(perfume);
+export default function PerfumeCard({ perfume, reserve, preload = false }) {
+  const product = toCartProduct(perfume, reserve);
+  const out = product.status !== 'disponible';
   const href = `/perfume/${product.slug}`;
   const off = discountPercent(perfume);
   // Precio online + «Precio regular» (el de la boutique; ver lib/regular-price.mjs).
@@ -26,13 +29,14 @@ export default function PerfumeCard({ perfume, preload = false }) {
   const label = categoryLabel(perfume.category);
 
   return (
-    <article className="pc-card" data-hover-video={perfume.video_url ? '' : undefined}>
+    <article className={`pc-card${out ? ' is-out' : ''}`} data-hover-video={perfume.video_url ? '' : undefined}>
       {/* La foto lleva al mismo lugar que el nombre: se salta con el teclado. */}
       <Link href={href} className="pc-media" tabIndex={-1} aria-hidden="true">
         <span className="pc-badges">
           {perfume.featured ? <span className="pc-badge pc-badge-top">Top ventas</span> : null}
           {off ? <span className="pc-badge pc-badge-off">-{off}%</span> : null}
           {isNew ? <span className="pc-badge pc-badge-new">Nuevo</span> : null}
+          {out ? <span className="pc-badge pc-badge-out">Agotado</span> : null}
         </span>
         <span className="pc-photo">
           <ProductImage
@@ -60,7 +64,13 @@ export default function PerfumeCard({ perfume, preload = false }) {
             Precio regular <span>{formatMoney(ref.value)}</span>
           </p>
         ) : null}
-        <AddToCartButton product={product} className="pc-add" label="Agregar" showAdded openDrawer={false} />
+        <AddToCartButton
+          product={product}
+          className={product.status === 'reserva' ? 'pc-add is-reserve' : 'pc-add'}
+          label={product.status === 'reserva' ? 'Reservar' : 'Agregar'}
+          showAdded
+          openDrawer={false}
+        />
       </div>
     </article>
   );

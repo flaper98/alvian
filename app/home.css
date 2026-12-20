@@ -407,6 +407,33 @@ html body .pc-card .pc-name {
   outline-offset: 2px;
 }
 
+/* Sin stock en el almacén: «Agotado» en la foto y «Reservar» (borde) o «Agotado» (apagado). */
+.pc-badge-out {
+  background: #4d4a42;
+}
+.pc-card.is-out .pc-img {
+  opacity: 0.72;
+}
+.pc-card .pc-add.is-reserve {
+  background: #fff;
+  color: var(--hm-green);
+  box-shadow: inset 0 0 0 1.5px var(--hm-green);
+}
+.pc-card .pc-add.is-reserve:hover {
+  background: #f1f6f3;
+}
+.pc-card .pc-add.is-reserve.is-added {
+  background: var(--hm-green-btn);
+  color: #fff;
+  box-shadow: none;
+}
+.pc-card .pc-add.is-disabled,
+.pc-card .pc-add:disabled {
+  background: #efe8d6;
+  color: #5b5a52;
+  cursor: not-allowed;
+}
+
 /* ---------- «Por qué Alvian» y «Cómo comprar» ---------- */
 
 .hm-why {

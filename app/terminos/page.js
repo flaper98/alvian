@@ -1,4 +1,5 @@
 import { getStoreConfig } from '@/lib/store-db';
+import { reserveDaysText } from '@/lib/reserve.mjs';
 import SiteHeader from '../_store/SiteHeader';
 import SiteFooter from '../SiteFooter';
 
@@ -20,7 +21,7 @@ export const metadata = {
 };
 
 export default async function TerminosPage() {
-  const { business, accounts } = await getStoreConfig();
+  const { business, accounts, reserve } = await getStoreConfig();
   const name = business.razonSocial || 'Alvian Perfumes';
   return (
     <>
@@ -38,6 +39,13 @@ export default async function TerminosPage() {
             referenciales. Los precios y el stock pueden cambiar sin previo aviso; el precio válido es
             el que ves al confirmar tu pedido.
           </p>
+          {reserve?.enabled !== false ? (
+            <p>
+              Si un perfume está agotado, puedes reservarlo: pagas el total al hacer tu pedido, lo pedimos a
+              nuestro proveedor y llega en aproximadamente {reserveDaysText(reserve)}, más el tiempo de envío. Si
+              al final no podemos conseguirlo, te ofreceremos un cambio o la devolución total de tu dinero.
+            </p>
+          ) : null}
           <h2>Pedidos y pagos</h2>
           <p>
             {accounts?.required !== false ? 'Para comprar creas tu cuenta con tus datos (o ingresas con ella). ' : ''}

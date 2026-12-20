@@ -1,4 +1,4 @@
-import { getStoreConfig } from '@/lib/store-db';
+import { getPerfumeStockMap, getStoreConfig } from '@/lib/store-db';
 import { DEFAULT_STORE_CONFIG } from '@/lib/store-config';
 import { activeShippingOptions } from '@/lib/shipping.mjs';
 import { getCurrentCustomer } from '@/lib/customer-session';
@@ -21,6 +21,8 @@ export default async function CheckoutPage() {
   // Si en Tienda se pide cuenta para comprar, primero crea su cuenta o ingresa (vuelve aquí).
   const customer = await getCurrentCustomer();
   const mustLogin = config.accounts?.required !== false && !customer;
+  // Stock de ahora en el almacén: el resumen avisa qué perfumes van en reserva.
+  const stockById = mustLogin ? {} : await getPerfumeStockMap().catch(() => ({}));
   return (
     <div className="chk-root">
       <CheckoutTop />
@@ -41,6 +43,8 @@ export default async function CheckoutPage() {
             shippingOptions={activeShippingOptions(config.shipping.options)}
             freeFrom={Number(config.shipping.freeFrom) || 0}
             customer={customer ? { name: customer.name, phone: customer.phone, doc: customer.doc || '', email: customer.email } : null}
+            reserve={config.reserve}
+            stockById={stockById}
           />
         )}
       </main>

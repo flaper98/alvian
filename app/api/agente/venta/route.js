@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { createSale } from '@/lib/db';
 import { tokenOk } from '@/lib/agente-auth';
 
@@ -60,6 +61,8 @@ export async function POST(request) {
       soldByName: 'Vianca',
       delivered,
     });
+    // El stock cambió: la tienda lo muestra al instante (p. ej. «Agotado» si era el último).
+    revalidatePath('/', 'layout');
     return NextResponse.json({ ok: true, sale }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     // createSale avisa con mensajes claros (por ejemplo, stock insuficiente).

@@ -344,6 +344,25 @@ html .chk-root .chk-item-name {
   overflow-wrap: anywhere;
 }
 
+/* Perfume sin stock en el almacén: «Reserva · llega en 7 a 15 días» (o error si no se reserva). */
+html .chk-root .chk-item-reserve {
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #fdf1cf;
+  color: #5c3f00;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+html .chk-root .chk-item-reserve.is-error {
+  background: #fdecea;
+  color: #8a1f17;
+}
+html .chk-root .chk-reserve-note {
+  margin-top: 14px;
+}
+
 html .chk-root .chk-item-row {
   display: flex;
   flex-wrap: wrap;
@@ -1832,4 +1851,9 @@ html .chk-root .acct-buyer {
     padding: 0 14px;
     white-space: nowrap;
   }
+}
+
+/* Página de pago: aviso de los perfumes en reserva. */
+html .chk-root .chk-pay-reserve {
+  margin: 12px 0 0;
 }

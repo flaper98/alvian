@@ -32,7 +32,7 @@ function IconSearch() {
  * `perfumes` llegan ya con su marca y en el orden de la tienda; `brands` es
  * la lista de marcas del catálogo (lib/catalog-filter.mjs → brandList).
  */
-export default function PerfumeCatalog({ perfumes, brands = [], titleId = 'catalogo-titulo' }) {
+export default function PerfumeCatalog({ perfumes, brands = [], reserve, titleId = 'catalogo-titulo' }) {
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [shown, setShown] = useState(PAGE_SIZE);
 
@@ -137,7 +137,7 @@ export default function PerfumeCatalog({ perfumes, brands = [], titleId = 'catal
           <ul className="hm-grid">
             {visible.map((perfume) => (
               <li key={perfume.id}>
-                <PerfumeCard perfume={perfume} />
+                <PerfumeCard perfume={perfume} reserve={reserve} />
               </li>
             ))}
           </ul>

@@ -15,6 +15,7 @@ import {
 } from '@/lib/checkout-whatsapp.mjs';
 import { PAYMENT_GROUPS, paymentOptions } from '@/lib/checkout-payment.mjs';
 import { agencyLabel, arrivalText, findShippingOption, shippingCost } from '@/lib/shipping.mjs';
+import { normalizeReserve, reserveDaysText, reserveNote, reservedUnits, stockProblem } from '@/lib/reserve.mjs';
 import { optimizedUrl } from '../SiteImage';
 import { cartKey, useCart } from '../_store/CartProvider';
 import { CheckoutStepBar, IconChatBubble } from './CheckoutChrome';
@@ -102,8 +103,12 @@ function focusField(field) {
   if (target && typeof target.focus === 'function') target.focus();
 }
 
-/** Productos del carrito: foto, nombre, cantidad (− / +) y eliminar. */
-function CartItems({ items, setQty }) {
+/**
+ * Productos del carrito: foto, nombre, cantidad (− / +) y eliminar.
+ * `noteFor(item)`: aviso de la línea ({ text, error }) o null, p. ej.
+ * «Reserva · llega en 7 a 15 días» si no hay stock en el almacén.
+ */
+function CartItems({ items, setQty, noteFor = () => null }) {
   return (
     <ul className="chk-items" aria-label="Tus productos">
       {items.map((item) => {
@@ -118,6 +123,9 @@ function CartItems({ items, setQty }) {
             </span>
             <span className="chk-item-info">
               <p className="chk-item-name">{item.name}</p>
+              {noteFor(item) ? (
+                <span className={`chk-item-reserve${noteFor(item).error ? ' is-error' : ''}`}>{noteFor(item).text}</span>
+              ) : null}
               <span className="chk-item-row">
                 <span className="chk-qty" role="group" aria-label={`Cantidad de ${item.name}`}>
                   <button
@@ -205,7 +213,14 @@ function TextField({ label, field, value, invalid, onChange, hint, multiline = f
  * /admin/tienda → Pagos). La web no cobra con tarjeta: el servidor guarda el
  * pedido y lleva a los datos para pagar y subir el comprobante, o abre WhatsApp.
  */
-export default function CheckoutForm({ payment, shippingOptions = [], freeFrom = 0, customer = null }) {
+export default function CheckoutForm({
+  payment,
+  shippingOptions = [],
+  freeFrom = 0,
+  customer = null,
+  reserve: rawReserve,
+  stockById = {},
+}) {
   const { items, subtotal, ready, setQty } = useCart();
   const [state, formAction, pending] = useActionState(placeOrderAction, { error: null });
   // Con una sola forma de entrega ya va elegida; con cuenta, sus datos ya van llenos.
@@ -268,6 +283,29 @@ export default function CheckoutForm({ payment, shippingOptions = [], freeFrom =
   const options = paymentOptions(payment, shipType);
   const chosen = options.find((item) => item.id === pay) || null;
   const courier = delivery?.courier || '';
+  // Perfumes sin stock en el almacén (stock de ahora, no el del carrito guardado).
+  const reserve = normalizeReserve(rawReserve);
+  const reserveDays = reserveDaysText(reserve);
+  const availableOf = (item) => (item.ml ? undefined : (stockById[item.id] ?? item.available));
+  const noteFor = (item) => {
+    const available = availableOf(item);
+    if (available === undefined) return null;
+    if (!reserve.enabled) {
+      const problem = stockProblem(item.name, available, item.qty, reserve);
+      return problem ? { text: problem, error: true } : null;
+    }
+    const text = reserveNote(available, item.qty, reserveDays);
+    return text ? { text, error: false } : null;
+  };
+  const hasReserve =
+    reserve.enabled &&
+    items.some((item) => availableOf(item) !== undefined && reservedUnits(availableOf(item), item.qty) > 0);
+  const reserveInfo = hasReserve ? (
+    <p className="chk-note is-amber chk-reserve-note">
+      <strong>Tu pedido tiene perfumes en reserva:</strong> los pedimos para ti y llegan en {reserveDays}. Te lo
+      enviamos cuando lleguen.
+    </p>
+  ) : null;
 
   function markTried(index) {
     setTried((current) => (current.includes(index) ? current : [...current, index]));
@@ -493,6 +531,7 @@ export default function CheckoutForm({ payment, shippingOptions = [], freeFrom =
                     );
                   })}
                 </fieldset>
+                {reserveInfo}
               </>
             ) : null}
 
@@ -632,6 +671,7 @@ export default function CheckoutForm({ payment, shippingOptions = [], freeFrom =
             {step === LAST_STEP ? (
               <>
                 {heading('Revisa y confirma', 'Si todo está bien, confirma tu pedido y elige cómo pagar.')}
+                {reserveInfo}
                 <dl className="chk-review">
                   <div className="chk-review-row">
                     <dt>Entrega</dt>
@@ -820,7 +860,11 @@ export default function CheckoutForm({ payment, shippingOptions = [], freeFrom =
             Tu pedido
           </h2>
           <section className="chk-card chk-summary">
-            {ready ? <CartItems items={items} setQty={setQty} /> : <p className="chk-item-price">Cargando tu carrito…</p>}
+            {ready ? (
+              <CartItems items={items} setQty={setQty} noteFor={noteFor} />
+            ) : (
+              <p className="chk-item-price">Cargando tu carrito…</p>
+            )}
             <dl className="chk-sum-list">
               <div className="chk-sum-row">
                 <dt>Productos ({count})</dt>

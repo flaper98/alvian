@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { listPerfumes } from '@/lib/db';
+import { getStoreConfig } from '@/lib/store-db';
 import { GUIDES, findGuide, sectionPerfumes } from '@/lib/guides';
 import { SITE_URL, jsonLdHtml, storePerfumes } from '@/lib/seo';
 import { slugify } from '@/lib/slug';
@@ -62,7 +63,7 @@ export default async function GuidePage({ params }) {
   const guide = findGuide(slug);
   if (!guide) notFound();
 
-  const perfumes = await loadPerfumes();
+  const [perfumes, { reserve }] = await Promise.all([loadPerfumes(), getStoreConfig()]);
   const sections = guide.sections.map((section) => ({ ...section, items: sectionPerfumes(section, perfumes, slugOf) }));
   const cover = sections.flatMap((s) => s.items)[0];
   const others = GUIDES.filter((g) => g.slug !== slug);
@@ -143,7 +144,7 @@ export default async function GuidePage({ params }) {
               {section.items.length ? (
                 <div className="sf-grid guide-grid">
                   {section.items.map((perfume) => (
-                    <PerfumeCard key={perfume.id} perfume={perfume} />
+                    <PerfumeCard key={perfume.id} perfume={perfume} reserve={reserve} />
                   ))}
                 </div>
               ) : null}

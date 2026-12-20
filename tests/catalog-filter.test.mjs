@@ -46,3 +46,15 @@ test('catálogo: los filtros van y vuelven de la dirección', () => {
   // Enlaces antiguos con ?categoria=mujer.
   assert.equal(parseFilters('?categoria=mujer', brands).genero, 'ella');
 });
+
+test('filterCatalog: en «Más vendidos» los agotados van al final', async () => {
+  const { filterCatalog, DEFAULT_FILTERS } = await import('../lib/catalog-filter.mjs');
+  const list = [
+    { id: 1, name: 'A', price: '100', featured: true, stock: 0 },
+    { id: 2, name: 'B', price: '100', featured: false, stock: 3 },
+    { id: 3, name: 'C', price: '100', featured: true, stock: 2 },
+    { id: 4, name: 'D', price: '100', featured: false },
+  ];
+  assert.deepEqual(filterCatalog(list, DEFAULT_FILTERS).map((p) => p.id), [3, 2, 4, 1]);
+  assert.deepEqual(filterCatalog(list, { ...DEFAULT_FILTERS, orden: 'precio-asc' }).map((p) => p.id), [1, 2, 3, 4]);
+});

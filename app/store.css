@@ -2556,6 +2556,19 @@ body:has(.sticky-buy.show) .whatsapp-fab {
   color: var(--green-900);
 }
 
+/* Pedido con perfumes sin stock en el almacén: hay que pedirlos al proveedor. */
+.web-order-reserve {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #fdf1cf;
+  color: #5c3f00;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .web-order-name {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -7,6 +7,7 @@ import { perfumeBrand } from '@/lib/brands';
 import { isInStore, jsonLdHtml, offerShippingAndReturns } from '@/lib/seo';
 import { buildHeroSlides, HERO_AUTOPLAY_SECONDS } from '@/lib/hero-slides.mjs';
 import { brandList } from '@/lib/catalog-filter.mjs';
+import { SCHEMA_AVAILABILITY, normalizeReserve, stockStatus } from '@/lib/reserve.mjs';
 import BrandMarquee from './BrandMarquee';
 import HeroCarousel from './HeroCarousel';
 import HeroSpotlight from './HeroSpotlight';
@@ -80,7 +81,11 @@ export default async function HomePage() {
     video_url: p.video_url,
     featured: p.featured,
     created_at: p.created_at,
+    // Sin stock: «Agotado» / «Reservar» en la tarjeta y al final de «Más vendidos».
+    stock: p.stock,
   }));
+  // Perfumes agotados (Tienda → Ajustes).
+  const reserve = normalizeReserve(storeConfig?.reserve);
   const brands = brandList(catalog);
   const fromPrice = perfumes.length
     ? Math.min(...perfumes.map((p) => Number(p.price)))
@@ -112,7 +117,7 @@ export default async function HomePage() {
           '@type': 'Offer',
           priceCurrency: 'PEN',
           price: Number(perfume.price).toFixed(2),
-          availability: 'https://schema.org/InStock',
+          availability: SCHEMA_AVAILABILITY[stockStatus(perfume.stock, reserve)],
           itemCondition: 'https://schema.org/NewCondition',
           areaServed: ['Pucallpa', 'PE'],
           ...offerExtras,
@@ -188,7 +193,7 @@ export default async function HomePage() {
               <p className="sf-empty">Muy pronto nuevos perfumes. ¡Vuelve pronto!</p>
             </>
           ) : (
-            <PerfumeCatalog perfumes={catalog} brands={brands} titleId="catalogo-titulo" />
+            <PerfumeCatalog perfumes={catalog} brands={brands} reserve={reserve} titleId="catalogo-titulo" />
           )}
         </div>
       </main>

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { formatMoney } from '@/lib/store-config';
+import { reserveNote } from '@/lib/reserve.mjs';
 import { optimizedUrl } from '../SiteImage';
 import { cartKey, useCart } from './CartProvider';
 import { IconBag, IconClose, IconMinus, IconPlus, IconArrow, IconCheck } from './icons';
@@ -93,6 +94,10 @@ export default function CartDrawer({ freeFrom = 0 }) {
                     {item.name}
                   </Link>
                   <p className="ci-unit">{formatMoney(item.price)} c/u</p>
+                  {/* Sin stock en el almacén: se reserva y llega después. */}
+                  {reserveNote(item.ml ? undefined : item.available, item.qty, item.reserveDays) ? (
+                    <p className="ci-reserve">{reserveNote(item.available, item.qty, item.reserveDays)}</p>
+                  ) : null}
                   <div className="qty">
                     <button type="button" onClick={() => setQty(cartKey(item), item.qty - 1)} aria-label={`Quitar uno de ${item.name}`}>
                       <IconMinus size={16} />

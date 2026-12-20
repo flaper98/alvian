@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getStoreConfig, getWebOrderByToken } from '@/lib/store-db';
 import { DEFAULT_STORE_CONFIG, PAYMENT_METHODS, formatMoney } from '@/lib/store-config';
 import { agencyLabel, deliveryOfOrder } from '@/lib/shipping.mjs';
+import { orderItemReserveText, reserveDaysText } from '@/lib/reserve.mjs';
 import { VOUCHER_STATUS, needsVoucher, optionsForOrder, paidMessage } from '@/lib/checkout-payment.mjs';
 import { buildWhatsAppLink } from '@/lib/whatsapp';
 import ClearCart from '../../_store/ClearCart';
@@ -228,11 +229,23 @@ export default async function PagoPage({ searchParams }) {
                   <li key={item.id}>
                     <span>
                       {item.quantity} × {item.name}
+                      {orderItemReserveText(item) ? (
+                        <>
+                          {' '}
+                          <span className="chk-item-reserve">{orderItemReserveText(item)}</span>
+                        </>
+                      ) : null}
                     </span>
                     <span>{formatMoney(item.line_total)}</span>
                   </li>
                 ))}
               </ul>
+              {order.items.some((item) => orderItemReserveText(item)) ? (
+                <p className="chk-note is-amber chk-pay-reserve">
+                  Lo que está en reserva lo pedimos para ti: llega en {reserveDaysText(config.reserve)} y ahí te enviamos
+                  tu pedido.
+                </p>
+              ) : null}
               <dl className="chk-sum-list">
                 <div className="chk-sum-row">
                   <dt>Productos ({count})</dt>

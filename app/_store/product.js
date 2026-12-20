@@ -1,20 +1,27 @@
 import { slugify } from '@/lib/slug';
 import { regularPrice } from '@/lib/regular-price.mjs';
+import { cartLimit, reserveDaysText, stockOf, stockStatus } from '@/lib/reserve.mjs';
 
-// La tienda vende todo como disponible, aunque el stock real sea 0: si falta,
-// se compra al proveedor después del pedido. El stock real solo se usa en el
-// panel. Este valor es solo el tope de unidades por perfume en el carrito.
-export const STORE_MAX_QTY = 10;
-
-/** Datos mínimos de un perfume para el carrito (se guardan en el navegador). */
-export function toCartProduct(perfume) {
+/**
+ * Datos mínimos de un perfume para el carrito (se guardan en el navegador).
+ * Sin stock en el almacén sale «Agotado»; si las reservas están activas
+ * (Tienda → Ajustes) se puede reservar: va al carrito igual y se avisa cuándo
+ * llega. `reserve`: config.reserve. `stock` es el tope de unidades en el
+ * carrito; `available`, lo que había en el almacén al verlo (el servidor lo
+ * vuelve a revisar al confirmar el pedido).
+ */
+export function toCartProduct(perfume, reserve) {
+  const available = stockOf(perfume);
   return {
     id: perfume.id,
     name: perfume.name,
     price: Number(perfume.price),
     image: perfume.image_url,
     slug: slugify(perfume.name),
-    stock: STORE_MAX_QTY,
+    stock: cartLimit(available, reserve),
+    available,
+    status: stockStatus(available, reserve),
+    reserveDays: reserveDaysText(reserve),
   };
 }
 

@@ -4,6 +4,7 @@ import { getDecantOffers, listPerfumes } from '@/lib/db';
 import { getStoreConfig, listPublicFaqs } from '@/lib/store-db';
 import { formatMoney, paymentMethodsText } from '@/lib/store-config';
 import { activeShippingOptions, daysText } from '@/lib/shipping.mjs';
+import { SCHEMA_AVAILABILITY, stockStatus } from '@/lib/reserve.mjs';
 import { slugify } from '@/lib/slug';
 import { brandSlug, perfumeBrand } from '@/lib/brands';
 import { guidesForPerfume } from '@/lib/guides';
@@ -109,6 +110,8 @@ export default async function PerfumePage({ params }) {
   // Formas de entrega activas en Tienda → Envíos.
   const shippingOptions = activeShippingOptions(config.shipping.options);
   const localFree = shippingOptions.some((o) => o.type !== 'agencia' && !(Number(o.price) > 0));
+  // Sin stock en el almacén: «Agotado» y, si está activado, se puede reservar.
+  const cartProduct = toCartProduct(perfume, config.reserve);
 
   const brand = perfumeBrand(perfume);
   const guides = guidesForPerfume(slug);
@@ -137,8 +140,8 @@ export default async function PerfumePage({ params }) {
       '@type': 'Offer',
       priceCurrency: 'PEN',
       price: Number(perfume.price).toFixed(2),
-      // Sin stock se puede pedir igual (se trae por encargo): Google lo pide como BackOrder.
-      availability: perfume.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/BackOrder',
+      // Sin stock y con reservas: se trae por encargo (BackOrder); sin reservas, OutOfStock.
+      availability: SCHEMA_AVAILABILITY[stockStatus(perfume.stock, config.reserve)],
       itemCondition: 'https://schema.org/NewCondition',
       areaServed: ['Pucallpa', 'PE'],
       url: `${SITE_URL}/perfume/${slug}`,
@@ -186,7 +189,11 @@ export default async function PerfumePage({ params }) {
             {perfume.category ? (
               <span className="badge badge-gold">{CATEGORY_SHORT_LABELS[perfume.category]}</span>
             ) : null}
-            <span className="badge badge-paid">Disponible</span>
+            {cartProduct.status === 'disponible' ? (
+              <span className="badge badge-paid">Disponible</span>
+            ) : (
+              <span className="badge badge-out">Agotado</span>
+            )}
           </div>
 
           {brand ? (
@@ -211,7 +218,7 @@ export default async function PerfumePage({ params }) {
             <p className="product-detail-description">{perfume.description}</p>
           ) : null}
 
-          <ProductPurchasePanel product={toCartProduct(perfume)} decants={decants} bottleMl={perfume.volume_ml || null} />
+          <ProductPurchasePanel product={cartProduct} decants={decants} bottleMl={perfume.volume_ml || null} />
 
           <ul className="mini-trust" aria-label="Compra con confianza">
             <li>
@@ -292,7 +299,7 @@ export default async function PerfumePage({ params }) {
           <h2 className="section-title">También te puede interesar</h2>
           <div className="sf-grid related-grid">
             {related.map((p) => (
-              <PerfumeCard key={p.id} perfume={p} />
+              <PerfumeCard key={p.id} perfume={p} reserve={config.reserve} />
             ))}
           </div>
         </section>

@@ -298,6 +298,33 @@ export default function StoreSettingsForm({ config }) {
       </fieldset>
 
       <fieldset className="store-fields">
+        <legend>Perfumes agotados</legend>
+        <p className="hint">
+          Un perfume sin stock en el almacén sale como <strong>Agotado</strong> en la tienda.
+        </p>
+        <Check
+          name="reserveEnabled"
+          label="Dejar que el cliente lo reserve"
+          hint="paga el total y sube su comprobante; tú lo pides al proveedor"
+          defaultChecked={config.reserve?.enabled !== false}
+        />
+        <div className="grid-2">
+          <label>
+            Una reserva llega en (días, desde)
+            <input name="reserveDaysMin" type="number" min="0" max="90" step="1" defaultValue={config.reserve?.daysMin} />
+          </label>
+          <label>
+            Hasta (días)
+            <input name="reserveDaysMax" type="number" min="0" max="90" step="1" defaultValue={config.reserve?.daysMax} />
+          </label>
+        </div>
+        <p className="hint">
+          El cliente ve «Llega en {config.reserve?.daysMin ?? 7} a {config.reserve?.daysMax ?? 15} días». En{' '}
+          <a href="/admin/pedidos-web">Pedidos web</a> cada reserva sale marcada «Pedir al proveedor».
+        </p>
+      </fieldset>
+
+      <fieldset className="store-fields">
         <legend>Datos del negocio (pie de página y Libro de Reclamaciones)</legend>
         <div className="grid-2">
           <label>

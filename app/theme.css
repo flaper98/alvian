@@ -1352,6 +1352,28 @@ html .size-note {
   color: var(--alv-muted);
 }
 
+/* Perfume sin stock en el almacén: aviso de reserva (ámbar) o de agotado (gris). */
+html .stock-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--alv-warn-bg);
+  color: var(--alv-warn);
+  font-size: 14px;
+  line-height: 1.5;
+}
+html .stock-note strong {
+  font-weight: 600;
+}
+html .stock-note.is-out {
+  background: #f1eee6;
+  color: #3f3d36;
+}
+html body:is(:has(.sf-nav), :has(.ck-top)) .badge-out {
+  background: #ece8dd;
+  color: #3f3d36;
+}
+
 html .purchase-row {
   gap: 10px;
 }
@@ -1590,6 +1612,26 @@ html .cart-line-product a {
 
 html .cart-line-product small {
   font-size: 14px;
+}
+
+/* Línea del carrito (o del pedido) sin stock en el almacén: «Reserva · llega en 7 a 15 días». */
+html .ci-reserve,
+html .order-reserve,
+html .cart-line-product .cart-line-reserve {
+  display: inline-block;
+  width: fit-content;
+  margin: 2px 0 4px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--alv-warn-bg);
+  color: var(--alv-warn);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+html .order-reserve {
+  margin: 0 0 0 8px;
+  vertical-align: 1px;
 }
 
 html .cart-line-total {
