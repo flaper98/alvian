@@ -43,13 +43,19 @@ export function CheckoutTop() {
   );
 }
 
-const STEPS = [
-  { title: 'Carrito', sub: 'Revisa tus productos' },
-  { title: 'Entrega', sub: 'Elige cómo recibirlo' },
-  { title: '¡Listo!', sub: 'Confírmalo por WhatsApp' },
+// Los mismos pasos que revisa lib/checkout-whatsapp.mjs (CHECKOUT_STEP_FIELDS).
+export const CHECKOUT_STEPS = [
+  { title: 'Ubicación', sub: '¿Dónde lo recibes?' },
+  { title: 'Entrega', sub: 'Dirección o agencia' },
+  { title: 'Tus datos', sub: 'Quién lo recibe' },
+  { title: 'Resumen', sub: 'Confirma y paga' },
 ];
+const STEPS = CHECKOUT_STEPS;
 
-/** Barra de pasos: completado = verde con ✓, actual = verde con número, pendiente = gris. */
+/**
+ * Barra de pasos: completado = verde con ✓, actual = verde con número,
+ * pendiente = gris. Con `current` = 4 (la confirmación) todos quedan hechos.
+ */
 export function CheckoutStepBar({ current }) {
   return (
     <nav className="chk-card chk-steps" aria-label="Pasos de la compra">

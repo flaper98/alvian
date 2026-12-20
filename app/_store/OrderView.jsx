@@ -82,6 +82,12 @@ export default function OrderView({ order }) {
         Entrega: {[order.district, order.province, order.department].filter(Boolean).join(', ')} · Pago:{' '}
         {PAYMENT_METHODS[order.payment_method] || order.payment_method}
       </p>
+      {/* Pago por Yape/Plin o transferencia aún sin validar: vuelve a los datos para pagar y al comprobante. */}
+      {order.status === 'pendiente' && ['yape', 'transfer'].includes(order.payment_method) && order.token ? (
+        <a className="btn-dark" href={`/checkout/pago?pedido=${order.code}&t=${order.token}`}>
+          {order.voucher_url ? 'Ver mi pago' : 'Pagar y subir comprobante'}
+        </a>
+      ) : null}
       <a
         className="btn-wa-outline"
         href={buildWhatsAppLink(`Hola, consulto por mi pedido ${order.code}`)}

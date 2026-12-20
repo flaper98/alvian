@@ -2,20 +2,45 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  CHECKOUT_STEP_FIELDS,
   DELIVERY,
   buildOrderMessage,
   checkOrderForm,
   deliveryOfOrder,
   departmentsOf,
   districtsOf,
+  firstStepWithErrors,
   formatPhone,
   isValidDestination,
+  isValidDoc,
   isValidPhone,
   orderMessageFromOrder,
   provincesOf,
 } from '../lib/checkout-whatsapp.mjs';
 
 const UBIGEO = JSON.parse(readFileSync(new URL('../lib/ubigeo-peru.json', import.meta.url), 'utf8'));
+
+const PUCALLPA_FORM = {
+  ship: 'pucallpa',
+  district: 'Yarinacocha',
+  address: 'Jr. Los Cedros 245',
+  reference: 'Frente al parque',
+  name: 'Juan Pérez',
+  phone: '987 654 321',
+  terms: true,
+};
+
+const SHALOM_FORM = {
+  ship: 'provincia',
+  department: 'Loreto',
+  province: 'Maynas',
+  district: 'Iquitos',
+  agency: 'Shalom Iquitos, Av. Quiñones 1234',
+  name: 'Ana Ruiz',
+  phone: '912345678',
+  doc: '45678912',
+  terms: true,
+};
 
 test('ubigeo: 25 departamentos, sin Coronel Portillo (Pucallpa es delivery)', () => {
   assert.equal(departmentsOf(UBIGEO).length, 25);
@@ -37,38 +62,77 @@ test('celular: 9 dígitos que empiezan con 9; acepta espacios y +51', () => {
   assert.equal(formatPhone('987654321'), '987 654 321');
 });
 
-test('formulario: dice qué falta y marca esos campos', () => {
-  const r = checkOrderForm({ ship: 'provincia', name: '', phone: '987654321', department: 'Loreto', province: 'Maynas', district: '', terms: true }, UBIGEO);
-  assert.equal(r.ok, false);
-  assert.equal(r.message, 'Falta completar tu nombre, el distrito.');
-  assert.deepEqual(r.invalid, { name: true, district: true });
+test('DNI: 8 dígitos, o de 9 a 12 si es carné de extranjería', () => {
+  assert.ok(isValidDoc('45678912'));
+  assert.ok(isValidDoc('4567 8912'));
+  assert.ok(isValidDoc('001234567'));
+  assert.ok(!isValidDoc('1234567'));
+  assert.ok(!isValidDoc('A1234567'));
 });
 
-test('formulario: en Pucallpa no pide destino; los términos son obligatorios', () => {
-  const base = { ship: 'pucallpa', name: 'Juan Pérez', phone: '987 654 321' };
-  assert.equal(checkOrderForm({ ...base, terms: true }, UBIGEO).ok, true);
-  const r = checkOrderForm({ ...base, terms: false }, UBIGEO);
-  assert.equal(r.ok, false);
-  assert.deepEqual(r.invalid, { terms: true });
+test('formulario completo: Pucallpa a domicilio y otra ciudad por Shalom', () => {
+  assert.equal(checkOrderForm(PUCALLPA_FORM, UBIGEO).ok, true);
+  assert.equal(checkOrderForm(SHALOM_FORM, UBIGEO).ok, true);
 });
 
-test('formulario: celular mal escrito y destino inexistente', () => {
-  const r = checkOrderForm(
-    { ship: 'provincia', name: 'Ana', phone: '12345', department: 'Lima', province: 'Lima', district: 'Iquitos', terms: true },
-    UBIGEO,
+test('formulario: primero pregunta dónde lo recibe', () => {
+  const r = checkOrderForm({ ...PUCALLPA_FORM, ship: '' }, UBIGEO, CHECKOUT_STEP_FIELDS[0]);
+  assert.equal(r.ok, false);
+  assert.equal(r.message, 'Falta completar dónde recibes tu pedido.');
+  assert.deepEqual(r.invalid, { ship: true });
+  // Un valor raro no cuenta como elegido.
+  assert.equal(checkOrderForm({ ...PUCALLPA_FORM, ship: 'constructor' }, UBIGEO).invalid.ship, true);
+});
+
+test('Pucallpa: pide distrito (de los 3), dirección y referencia; no pide DNI', () => {
+  const r = checkOrderForm({ ...PUCALLPA_FORM, district: '', address: '', reference: ' ' }, UBIGEO);
+  assert.equal(r.message, 'Falta completar tu distrito, tu dirección, una referencia.');
+  assert.deepEqual(r.invalid, { district: true, address: true, reference: true });
+  const far = checkOrderForm({ ...PUCALLPA_FORM, district: 'Iquitos' }, UBIGEO);
+  assert.deepEqual(far.invalid, { district: true });
+  const short = checkOrderForm({ ...PUCALLPA_FORM, address: 'Jr' }, UBIGEO);
+  assert.deepEqual(short.invalid, { address: true });
+  assert.equal(checkOrderForm({ ...PUCALLPA_FORM, doc: '' }, UBIGEO).ok, true);
+});
+
+test('otra ciudad: pide destino, la agencia Shalom y el DNI', () => {
+  const r = checkOrderForm({ ...SHALOM_FORM, district: '', agency: '', doc: '' }, UBIGEO);
+  assert.equal(r.message, 'Falta completar el distrito, la dirección de la agencia Shalom, tu DNI.');
+  assert.deepEqual(r.invalid, { district: true, agency: true, doc: true });
+  const wrong = checkOrderForm({ ...SHALOM_FORM, district: 'Miraflores', doc: '123' }, UBIGEO);
+  assert.deepEqual(wrong.invalid, { district: true, doc: true });
+  // Lo que escribió para Pucallpa no molesta si cambió a otra ciudad.
+  assert.equal(checkOrderForm({ ...SHALOM_FORM, address: 'x' }, UBIGEO).ok, true);
+});
+
+test('formulario: celular mal escrito, nombre vacío y términos', () => {
+  const r = checkOrderForm({ ...PUCALLPA_FORM, name: '', phone: '12345', terms: false }, UBIGEO);
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.invalid, { name: true, phone: true, terms: true });
+  assert.equal(
+    r.message,
+    'Falta completar tu nombre. Revisa tu celular: son 9 dígitos y empieza con 9. Acepta los términos y condiciones para continuar.',
   );
-  assert.equal(r.ok, false);
-  assert.deepEqual(r.invalid, { phone: true, district: true });
 });
 
-test('mensaje de WhatsApp: delivery en Pucallpa', () => {
+test('por pasos: cada paso revisa solo lo suyo y se sabe a cuál volver', () => {
+  const empty = { ship: 'pucallpa', terms: false };
+  assert.deepEqual(checkOrderForm(empty, UBIGEO, CHECKOUT_STEP_FIELDS[0]).invalid, { district: true });
+  assert.deepEqual(checkOrderForm(empty, UBIGEO, CHECKOUT_STEP_FIELDS[1]).invalid, { address: true, reference: true });
+  assert.deepEqual(checkOrderForm(empty, UBIGEO, CHECKOUT_STEP_FIELDS[2]).invalid, { name: true, phone: true });
+  assert.deepEqual(checkOrderForm(empty, UBIGEO, CHECKOUT_STEP_FIELDS[3]).invalid, { terms: true });
+  assert.equal(checkOrderForm(PUCALLPA_FORM, UBIGEO, CHECKOUT_STEP_FIELDS[1]).ok, true);
+  assert.equal(firstStepWithErrors({ phone: true, terms: true }), 2);
+  assert.equal(firstStepWithErrors({ agency: true }), 1);
+  assert.equal(firstStepWithErrors({}), -1);
+});
+
+test('mensaje de WhatsApp: delivery en Pucallpa con dirección y referencia', () => {
   const message = buildOrderMessage({
     code: 'ALV-1042',
     items: [{ quantity: 1, name: 'Mandarin Elixir', lineTotal: 189 }],
     total: 189,
-    name: 'Juan Pérez',
-    phone: '987654321',
-    ship: 'pucallpa',
+    ...PUCALLPA_FORM,
   });
   assert.equal(
     message,
@@ -83,11 +147,18 @@ test('mensaje de WhatsApp: delivery en Pucallpa', () => {
       'Nombre: Juan Pérez',
       'Celular: 987 654 321',
       'Entrega: Delivery en Pucallpa',
+      'Dirección: Jr. Los Cedros 245, Yarinacocha',
+      'Referencia: Frente al parque',
     ].join('\n'),
   );
 });
 
-test('mensaje de WhatsApp: provincia con destino (distrito, provincia, departamento)', () => {
+test('mensaje de WhatsApp: un pedido viejo de Pucallpa (sin dirección) no inventa líneas', () => {
+  const message = buildOrderMessage({ code: 'ALV-1', items: [], total: 0, name: 'Juan', phone: '987654321', ship: 'pucallpa' });
+  assert.ok(message.endsWith('Celular: 987 654 321\nEntrega: Delivery en Pucallpa'));
+});
+
+test('mensaje de WhatsApp: otra ciudad, con DNI, destino y agencia Shalom (guardada en reference)', () => {
   const order = {
     code: 'ALV-01001',
     items: [
@@ -97,13 +168,26 @@ test('mensaje de WhatsApp: provincia con destino (distrito, provincia, departame
     total: '467.00',
     customer_name: 'Ana Ruiz',
     phone: '912345678',
+    doc: '45678912',
     shipping_name: DELIVERY.provincia.name,
     department: 'Loreto',
     province: 'Maynas',
     district: 'Iquitos',
+    address: null,
+    reference: 'Shalom Iquitos, Av. Quiñones 1234',
   };
   assert.equal(deliveryOfOrder(order).id, 'provincia');
   const message = orderMessageFromOrder(order);
   assert.ok(message.includes('• 2 x Yara — S/ 298.00\n• 1 x 9PM — S/ 169.00\n*Total: S/ 467.00*'));
-  assert.ok(message.endsWith('Entrega: Envío a provincia\nDestino: Iquitos, Maynas, Loreto'));
+  assert.ok(
+    message.endsWith(
+      [
+        'Celular: 912 345 678',
+        'DNI: 45678912',
+        'Entrega: Envío a provincia',
+        'Destino: Iquitos, Maynas, Loreto',
+        'Agencia Shalom: Shalom Iquitos, Av. Quiñones 1234',
+      ].join('\n'),
+    ),
+  );
 });

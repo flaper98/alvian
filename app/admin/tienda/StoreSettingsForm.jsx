@@ -48,9 +48,10 @@ export default function StoreSettingsForm({ config }) {
       <fieldset className="store-fields">
         <legend>Pagos</legend>
         <p className="hint">
-          La tienda ya no cobra en la web: el cliente confirma su pedido por WhatsApp y ahí acuerdan el pago. Lo que
-          marques aquí se muestra como formas de pago en la ficha de cada perfume; tu número de Yape y tus cuentas salen
-          solo en tus comprobantes.
+          Al final de la compra el cliente elige cómo pagar entre lo que actives aquí: Yape / Plin (con tu QR y
+          número), cada cuenta para transferencia y contra entrega (solo Pucallpa). Ve tus datos, paga y sube su
+          comprobante. «Coordinar por WhatsApp» siempre aparece. Lo marcado aquí también sale en la ficha de cada
+          perfume.
         </p>
         <Check name="yapeEnabled" label="Aceptar Yape / Plin" defaultChecked={p.yapeEnabled} />
         <div className="grid-2">

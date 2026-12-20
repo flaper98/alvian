@@ -6,6 +6,7 @@ import { buildWhatsAppLink } from '@/lib/whatsapp';
 import ClearCart from '../../_store/ClearCart';
 import MetaPixelPurchase from '../../_store/MetaPixelPurchase';
 import GooglePurchaseEvent from '../../_store/GooglePurchaseEvent';
+import { purchaseEventData } from '../purchase-event';
 import ConfirmationView from './ConfirmationView';
 import OpenWhatsApp from './OpenWhatsApp';
 import '../checkout.css';
@@ -16,21 +17,6 @@ export const metadata = {
   title: '¡Listo! Confirma tu pedido',
   robots: { index: false, follow: false },
 };
-
-/** Para el evento de compra de Google: solo montos y productos, sin datos del cliente. */
-function purchaseEventData(order) {
-  return {
-    code: order.code,
-    subtotal: Number(order.subtotal) || 0,
-    shipping: Number(order.shipping_cost) || 0,
-    items: (order.items || []).map((item) => ({
-      item_id: String(item.perfume_id || item.name),
-      item_name: item.name,
-      price: Number(item.unit_price) || 0,
-      quantity: Number(item.quantity) || 1,
-    })),
-  };
-}
 
 /**
  * Paso «¡Listo!»: el pedido ya está guardado («Esperando WhatsApp»). Vacía el

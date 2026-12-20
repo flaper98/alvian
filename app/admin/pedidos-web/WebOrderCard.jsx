@@ -122,7 +122,7 @@ export default function WebOrderCard({ order, role }) {
                 {/* Sin dirección = envío a provincia: la referencia es la agencia de Shalom. */}
                 {order.reference ? (
                   <li>
-                    {order.address ? 'Ref' : 'Agencia'}: {order.reference}
+                    {order.address ? 'Ref' : 'Agencia Shalom'}: {order.reference}
                   </li>
                 ) : null}
                 {order.customer_notes ? <li>Nota: {order.customer_notes}</li> : null}

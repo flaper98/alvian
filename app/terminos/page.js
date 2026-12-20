@@ -40,11 +40,11 @@ export default async function TerminosPage() {
           </p>
           <h2>Pedidos y pagos</h2>
           <p>
-            En la web no se paga: al confirmar tu pedido se abre WhatsApp con tu pedido escrito y ahí
-            te confirmamos el stock, la entrega y la forma de pago (Yape, Plin o transferencia, o
-            contra entrega en Pucallpa). Tu pedido queda confirmado cuando nos llega tu mensaje y
-            acordamos el pago. Si un producto se agotó después de tu pedido, te ofreceremos un cambio
-            o la devolución total de tu dinero.
+            Al confirmar tu pedido eliges cómo pagar: Yape, Plin o transferencia bancaria (te
+            mostramos nuestros datos y puedes subir tu comprobante), o coordinarlo por WhatsApp. No
+            cobramos con tarjeta en la web. Tu pedido queda confirmado cuando validamos tu pago o
+            acordamos el pago por WhatsApp. Si un producto se agotó después de tu pedido, te
+            ofreceremos un cambio o la devolución total de tu dinero.
           </p>
           <h2>Envíos</h2>
           <p>

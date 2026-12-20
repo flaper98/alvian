@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { CheckoutFooter } from '../../_store/CheckoutHeader';
-import { CheckoutStepBar, CheckoutTop, IconChatBubble } from '../CheckoutChrome';
+import { CHECKOUT_STEPS, CheckoutStepBar, CheckoutTop, IconChatBubble } from '../CheckoutChrome';
 
 /**
  * Pantalla del paso «¡Listo!»: código del pedido, botones y la vista previa
@@ -13,7 +13,7 @@ export default function ConfirmationView({ code, message, waHref, business, chil
       {children}
       <CheckoutTop />
       <main className="chk-main">
-        <CheckoutStepBar current={2} />
+        <CheckoutStepBar current={CHECKOUT_STEPS.length} />
         <div className="chk-layout">
           <section className="chk-card chk-done chk-pop" aria-labelledby="chk-done-title">
             <span className="chk-done-check" aria-hidden="true">
