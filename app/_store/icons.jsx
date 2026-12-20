@@ -24,6 +24,13 @@ export const IconBag = (p) => (
     <path d="M9 10V6a3 3 0 0 1 6 0v4" />
   </Svg>
 );
+export const IconUser = (p) => (
+  <Svg {...p}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" />
+  </Svg>
+);
+
 export const IconClose = (p) => (
   <Svg {...p}>
     <path d="M6 6l12 12M18 6L6 18" />

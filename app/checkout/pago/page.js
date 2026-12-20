@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getStoreConfig, getWebOrderByToken } from '@/lib/store-db';
 import { DEFAULT_STORE_CONFIG, PAYMENT_METHODS, formatMoney } from '@/lib/store-config';
 import { agencyLabel, deliveryOfOrder } from '@/lib/shipping.mjs';
-import { optionsForOrder, paidMessage } from '@/lib/checkout-payment.mjs';
+import { VOUCHER_STATUS, needsVoucher, optionsForOrder, paidMessage } from '@/lib/checkout-payment.mjs';
 import { buildWhatsAppLink } from '@/lib/whatsapp';
 import ClearCart from '../../_store/ClearCart';
 import MetaPixelPurchase from '../../_store/MetaPixelPurchase';
@@ -26,8 +26,14 @@ export const metadata = {
 const PAID = ['pagado', 'preparando', 'enviado', 'entregado'];
 
 const TEXTS = {
-  transfer: { title: 'Detalles de la transferencia', lead: 'Transfiere el total y sube tu comprobante.' },
-  yape: { title: 'Paga con Yape o Plin', lead: 'Escanea el QR o yapea al número, y sube tu comprobante.' },
+  transfer: {
+    title: 'Detalles de la transferencia',
+    lead: 'Transfiere el total y sube tu comprobante: tu pedido se confirma cuando lo envíes.',
+  },
+  yape: {
+    title: 'Paga con Yape o Plin',
+    lead: 'Escanea el QR o yapea al número, y sube tu comprobante: tu pedido se confirma cuando lo envíes.',
+  },
   contraentrega: { title: 'Pagas al recibir', lead: 'Te escribimos por WhatsApp para coordinar la entrega.' },
 };
 
@@ -68,10 +74,12 @@ function PayDetails({ option }) {
 }
 
 /**
- * Después de «Confirmar y pagar»: el pedido ya está guardado («Por
- * confirmar»). Muestra los datos para pagar (cuentas o Yape), deja subir el
- * comprobante y lleva a «Ver mi pedido». `t` es la clave del pedido: sin ella
- * no se muestran sus datos. Se puede volver desde /pedido/<código>.
+ * Después de «Confirmar y pagar». Con Yape/Plin o transferencia el pedido
+ * queda «Esperando comprobante»: muestra los datos para pagar y pide subir el
+ * comprobante (obligatorio). Recién al subirlo el pedido cuenta: pasa a «Por
+ * confirmar», avisa en el panel, se vacía el carrito y se registra la compra
+ * para Meta y Google. Contra entrega cuenta de inmediato. `t` es la clave del
+ * pedido: sin ella no se muestran sus datos. Se puede volver desde /pedido/<código>.
  */
 export default async function PagoPage({ searchParams }) {
   const { pedido, t } = await searchParams;
@@ -94,12 +102,29 @@ export default async function PagoPage({ searchParams }) {
   const waHref = buildWhatsAppLink(paidMessage({ code: order.code, total: order.total, title: methodTitle }));
   const orderHref = `/pedido/${order.code}?t=${order.token}`;
   const count = order.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  // Falta el comprobante: el pedido todavía no cuenta.
+  const waiting = order.status === VOUCHER_STATUS;
+  // Ya subió el comprobante y falta que validemos el pago.
+  const received = !waiting && !paid && !cancelled && needsVoucher(order.payment_method) && Boolean(order.voucher_url);
+  const title = paid
+    ? '¡Tu pago está confirmado!'
+    : cancelled
+      ? 'Este pedido fue cancelado'
+      : received
+        ? '¡Recibimos tu comprobante!'
+        : texts.title;
+  const lead = received ? 'Revisamos tu pago y te confirmamos por WhatsApp.' : texts.lead;
 
   return (
     <div className="chk-root">
-      <ClearCart />
-      <MetaPixelPurchase order={order} />
-      <GooglePurchaseEvent order={purchaseEventData(order)} />
+      {/* La compra cuenta (carrito vacío, aviso a Meta y Google) solo cuando ya no falta el comprobante. */}
+      {!waiting ? (
+        <>
+          <ClearCart />
+          <MetaPixelPurchase order={order} />
+          <GooglePurchaseEvent order={purchaseEventData(order)} />
+        </>
+      ) : null}
       <CheckoutTop />
       <main className="chk-main">
         <CheckoutStepBar current={CHECKOUT_STEPS.length} />
@@ -109,9 +134,9 @@ export default async function PagoPage({ searchParams }) {
               <header className="chk-step-head">
                 <p className="chk-done-code">PEDIDO {order.code}</p>
                 <h1 className="chk-h2" id="chk-pay-page-title">
-                  {paid ? '¡Tu pago está confirmado!' : cancelled ? 'Este pedido fue cancelado' : texts.title}
+                  {title}
                 </h1>
-                {!paid && !cancelled ? <p className="chk-step-lead">{texts.lead}</p> : null}
+                {!paid && !cancelled ? <p className="chk-step-lead">{lead}</p> : null}
               </header>
 
               {paid || cancelled ? (
@@ -120,6 +145,13 @@ export default async function PagoPage({ searchParams }) {
                     ? 'Ya validamos tu pago. Sigue el estado de tu pedido en «Ver mi pedido».'
                     : 'Si tienes dudas, escríbenos por WhatsApp.'}
                 </p>
+              ) : received ? (
+                <>
+                  <VoucherUpload code={order.code} token={order.token} initialUrl={order.voucher_url} />
+                  <p className="chk-note is-blue">
+                    Sigue el estado de tu pedido en «Ver mi pedido». Te escribimos por WhatsApp al validar tu pago.
+                  </p>
+                </>
               ) : (
                 <>
                   <div className="chk-pay-total">
@@ -136,14 +168,22 @@ export default async function PagoPage({ searchParams }) {
                     <p className="chk-note">Escríbenos por WhatsApp y te pasamos los datos para pagar.</p>
                   )}
 
-                  {order.payment_method !== 'contraentrega' ? (
+                  {needsVoucher(order.payment_method) ? (
                     <>
                       <p className="chk-note is-blue">
-                        Tu pedido ya fue creado y queda pendiente hasta que validemos tu pago.
+                        Tu pedido está reservado. <strong>Se confirma cuando subas tu comprobante.</strong>
                       </p>
                       <VoucherUpload code={order.code} token={order.token} initialUrl={order.voucher_url || ''} />
                       <p className="chk-note is-amber">
-                        Si cierras esta página, vuelve a ella desde «Ver mi pedido» o desde{' '}
+                        Si cierras esta página, vuelve a ella desde{' '}
+                        {order.customer_id ? (
+                          <>
+                            <Link href="/cuenta" className="chk-link">
+                              Mi cuenta
+                            </Link>{' '}
+                            o desde{' '}
+                          </>
+                        ) : null}
                         <Link href="/seguimiento" className="chk-link">
                           Mi pedido
                         </Link>{' '}
@@ -154,17 +194,27 @@ export default async function PagoPage({ searchParams }) {
                 </>
               )}
 
-              <div className="chk-nav chk-pay-actions">
-                {!paid && !cancelled && order.payment_method !== 'contraentrega' ? (
-                  <a className="chk-btn chk-btn-outline" href={waHref} target="_blank" rel="noopener noreferrer">
-                    <IconChatBubble size={20} />
-                    <span>Enviar comprobante por WhatsApp</span>
-                  </a>
-                ) : null}
-                <Link className="chk-btn" href={orderHref}>
-                  Ver mi pedido
-                </Link>
-              </div>
+              {waiting ? (
+                <p className="chk-hint chk-pay-help">
+                  ¿No puedes subirlo?{' '}
+                  <a className="chk-link" href={waHref} target="_blank" rel="noopener noreferrer">
+                    Envíanos tu comprobante por WhatsApp
+                  </a>{' '}
+                  y confirmamos tu pedido desde ahí.
+                </p>
+              ) : (
+                <div className="chk-nav chk-pay-actions">
+                  {received ? (
+                    <a className="chk-btn chk-btn-outline" href={waHref} target="_blank" rel="noopener noreferrer">
+                      <IconChatBubble size={20} />
+                      <span>Avisar por WhatsApp</span>
+                    </a>
+                  ) : null}
+                  <Link className="chk-btn" href={orderHref}>
+                    Ver mi pedido
+                  </Link>
+                </div>
+              )}
             </section>
           </div>
 

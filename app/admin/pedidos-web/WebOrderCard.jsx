@@ -11,6 +11,8 @@ import { ORDER_STATUSES, PAYMENT_METHODS, formatMoney } from '@/lib/store-config
 import { SHIPMENT_STATUSES } from '@/lib/shalom';
 import { agencyLabel, deliveryOfOrder } from '@/lib/shipping.mjs';
 
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://alvianfragancias.com';
+
 function whatsappLink(phone, text) {
   let digits = String(phone || '').replace(/\D/g, '');
   if (digits.length === 9) digits = `51${digits}`;
@@ -35,6 +37,9 @@ const STATUS_MESSAGES = {
   pendiente: (o) =>
     `Hola ${o.customer_name}, recibimos tu pedido ${o.code} por ${formatMoney(o.total)}. ¿Nos confirmas el pago para despacharlo?`,
   cancelado: (o) => `Hola ${o.customer_name}, tu pedido ${o.code} fue cancelado. Cualquier duda, escríbenos.`,
+  // Eligió Yape/Plin o transferencia pero no subió su comprobante: se le manda el enlace para pagar.
+  pendiente_comprobante: (o) =>
+    `Hola ${o.customer_name}, vimos tu pedido ${o.code} por ${formatMoney(o.total)} en nuestra web. Para confirmarlo, sube tu comprobante de pago aquí: ${SITE}/checkout/pago?pedido=${o.code}&t=${o.token}`,
   // Hizo el pedido en la web pero el mensaje de WhatsApp no llegó.
   pendiente_whatsapp: (o) =>
     `Hola ${o.customer_name}, vimos tu pedido ${o.code} por ${formatMoney(o.total)} en nuestra web. ¿Te ayudamos a completarlo?`,

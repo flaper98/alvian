@@ -95,6 +95,7 @@ export const SECTIONS = [
     roles: ADMIN,
     tabs: [
       { href: '/admin/tienda', label: 'Ajustes' },
+      { href: '/admin/clientes', label: 'Clientes' },
       { href: '/admin/banners', label: 'Banners' },
       { href: '/admin/reclamos', label: 'Reclamos' },
     ],

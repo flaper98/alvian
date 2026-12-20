@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { upload } from '@vercel/blob/client';
 import { saveVoucherAction } from '@/lib/store-actions';
 import { voucherPathname } from '@/lib/checkout-payment.mjs';
@@ -10,11 +11,13 @@ const ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,applicatio
 const VALID_NAME = /\.(jpe?g|png|webp|heic|heif|pdf)$/i;
 
 /**
- * Subir el comprobante de pago (foto o PDF). Se sube directo a Vercel Blob
- * por /api/voucher (que pide el código y la clave del pedido) y luego se
- * guarda en el pedido. Se puede cambiar por otro archivo.
+ * Subir el comprobante de pago (foto o PDF), obligatorio para que el pedido
+ * cuente. Se sube directo a Vercel Blob por /api/voucher (que pide el código y
+ * la clave del pedido) y luego se guarda en el pedido; la página se vuelve a
+ * cargar para mostrar «¡Recibimos tu comprobante!». Se puede cambiar por otro archivo.
  */
 export default function VoucherUpload({ code, token, initialUrl }) {
+  const router = useRouter();
   const [url, setUrl] = useState(initialUrl || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -43,6 +46,7 @@ export default function VoucherUpload({ code, token, initialUrl }) {
       const result = await saveVoucherAction(code, token, blob.url);
       if (result?.error) throw new Error(result.error);
       setUrl(blob.url);
+      router.refresh();
     } catch (uploadError) {
       setError('No se pudo subir tu comprobante. Intenta de nuevo o envíalo por WhatsApp.');
     } finally {
@@ -53,7 +57,9 @@ export default function VoucherUpload({ code, token, initialUrl }) {
 
   return (
     <div className="chk-voucher">
-      <p className="chk-voucher-title">Sube tu comprobante de pago</p>
+      <p className="chk-voucher-title">
+        Sube tu comprobante de pago{url ? '' : <span className="chk-required"> (obligatorio)</span>}
+      </p>
       <label className={`chk-drop${url ? ' has-file' : ''}${busy ? ' is-busy' : ''}`}>
         <input
           ref={inputRef}
@@ -79,7 +85,7 @@ export default function VoucherUpload({ code, token, initialUrl }) {
             )}
             <span className="chk-drop-text">
               <strong>¡Comprobante recibido!</strong>
-              <small>Lo revisamos y te confirmamos por WhatsApp. Toca aquí para cambiarlo.</small>
+              <small>Lo revisamos y te confirmamos por WhatsApp.</small>
             </span>
           </span>
         ) : (
@@ -95,7 +101,9 @@ export default function VoucherUpload({ code, token, initialUrl }) {
         )}
       </label>
       <p className="chk-hint" id="chk-voucher-help">
-        Puedes seguir sin subirlo: igual revisamos tu pago y te escribimos.
+        {url
+          ? 'Si te equivocaste de archivo, toca la imagen para cambiarlo.'
+          : 'Una captura de la operación donde se vea el monto, la fecha y el número de operación.'}
       </p>
       {error ? (
         <p className="chk-alert" role="alert">

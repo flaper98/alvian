@@ -284,6 +284,20 @@ export default function StoreSettingsForm({ config }) {
       </fieldset>
 
       <fieldset className="store-fields">
+        <legend>Cuentas de clientes</legend>
+        <Check
+          name="accountsRequired"
+          label="Pedir que el cliente cree su cuenta (o ingrese) antes de comprar"
+          hint="nombre, correo, celular, DNI y contraseña"
+          defaultChecked={config.accounts?.required !== false}
+        />
+        <p className="hint">
+          Con la cuenta, el cliente ve sus pedidos en «Mi cuenta» y no vuelve a escribir sus datos. Mira quién se
+          registró, y da una contraseña temporal a quien la olvidó, en <a href="/admin/clientes">Clientes</a>.
+        </p>
+      </fieldset>
+
+      <fieldset className="store-fields">
         <legend>Datos del negocio (pie de página y Libro de Reclamaciones)</legend>
         <div className="grid-2">
           <label>

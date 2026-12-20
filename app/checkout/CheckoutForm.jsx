@@ -205,13 +205,15 @@ function TextField({ label, field, value, invalid, onChange, hint, multiline = f
  * /admin/tienda → Pagos). La web no cobra con tarjeta: el servidor guarda el
  * pedido y lleva a los datos para pagar y subir el comprobante, o abre WhatsApp.
  */
-export default function CheckoutForm({ payment, shippingOptions = [], freeFrom = 0 }) {
+export default function CheckoutForm({ payment, shippingOptions = [], freeFrom = 0, customer = null }) {
   const { items, subtotal, ready, setQty } = useCart();
   const [state, formAction, pending] = useActionState(placeOrderAction, { error: null });
-  // Con una sola forma de entrega ya va elegida.
-  const [form, setForm] = useState(() =>
-    shippingOptions.length === 1 ? { ...EMPTY_FORM, ship: shippingOptions[0].id } : EMPTY_FORM,
-  );
+  // Con una sola forma de entrega ya va elegida; con cuenta, sus datos ya van llenos.
+  const [form, setForm] = useState(() => ({
+    ...EMPTY_FORM,
+    ...(customer ? { name: customer.name || '', phone: formatPhone(customer.phone || ''), doc: customer.doc || '' } : {}),
+    ...(shippingOptions.length === 1 ? { ship: shippingOptions[0].id } : {}),
+  }));
   const [step, setStep] = useState(0);
   // Pasos en los que ya tocó «Continuar»: recién ahí se marcan los errores.
   const [tried, setTried] = useState([]);
@@ -581,6 +583,12 @@ export default function CheckoutForm({ payment, shippingOptions = [], freeFrom =
                       ? '¿Quién recoge el pedido?'
                       : '¿Quién recibe el pedido?',
                 )}
+                {customer?.email ? (
+                  <p className="acct-buyer">
+                    Compras con tu cuenta <strong>{customer.email}</strong>. Si otra persona recibe el pedido, cambia el
+                    nombre y el celular.
+                  </p>
+                ) : null}
                 <div className="chk-fields">
                   <TextField
                     label="Nombre completo"

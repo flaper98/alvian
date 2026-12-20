@@ -232,7 +232,8 @@ function WebOrdersBanner({ counts }) {
       <span>
         {counts.pendiente_whatsapp ? `${counts.pendiente_whatsapp} esperando WhatsApp · ` : ''}
         {counts.pendiente || 0} por confirmar pago · {counts.pagado || 0} pagados ·{' '}
-        {counts.preparando || 0} en preparación →
+        {counts.preparando || 0} en preparación
+        {counts.pendiente_comprobante ? ` · ${counts.pendiente_comprobante} sin comprobante` : ''} →
       </span>
     </Link>
   );

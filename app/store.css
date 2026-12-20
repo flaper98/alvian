@@ -2047,7 +2047,8 @@ body:has(.sticky-buy.show) .whatsapp-fab {
 }
 
 .status-pendiente,
-.status-pendiente_whatsapp {
+.status-pendiente_whatsapp,
+.status-pendiente_comprobante {
   background: var(--status-attention-bg);
   color: var(--status-attention);
 }
@@ -2514,7 +2515,8 @@ body:has(.sticky-buy.show) .whatsapp-fab {
 }
 
 .status-border-pendiente,
-.status-border-pendiente_whatsapp {
+.status-border-pendiente_whatsapp,
+.status-border-pendiente_comprobante {
   border-left-color: var(--status-attention);
 }
 
@@ -3651,4 +3653,69 @@ body:has(.sticky-buy.show) .whatsapp-fab {
     width: 60px;
     height: 60px;
   }
+}
+
+/* Panel → Clientes de la tienda. */
+.customers-search {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.5rem 0 1rem;
+  max-width: 520px;
+}
+
+.customers-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.customers-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.customer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.customer-row.is-off {
+  opacity: 0.65;
+}
+
+.customer-main {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+}
+
+.customer-main .small {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+.customer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.customer-temp {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.9rem;
 }

@@ -10,6 +10,7 @@ const TABS = [
   ['activos', 'Por atender'],
   ['pendiente_whatsapp', ORDER_STATUSES.pendiente_whatsapp],
   ['pendiente', ORDER_STATUSES.pendiente],
+  ['pendiente_comprobante', ORDER_STATUSES.pendiente_comprobante],
   ['pagado', ORDER_STATUSES.pagado],
   ['preparando', ORDER_STATUSES.preparando],
   ['enviado', ORDER_STATUSES.enviado],
@@ -59,7 +60,9 @@ export default async function PedidosWebPage({ searchParams }) {
       <p className="hint">
         Pedidos hechos desde el carrito de la tienda. Revisa el comprobante y cambia el estado a
         <strong> Pagado</strong>: se registra solo como venta (descuenta el stock y suma al Resumen).
-        Los pedidos contra entrega se registran al marcarlos como <strong>Entregado</strong>.
+        Los pedidos contra entrega se registran al marcarlos como <strong>Entregado</strong>. Los que pagan
+        con Yape/Plin o transferencia y aún no suben su comprobante quedan en <strong>Esperando
+        comprobante</strong>: no cuentan como pedido hasta que lo suban (puedes escribirles desde ahí).
       </p>
 
       <div className="status-tabs" role="tablist">

@@ -5,6 +5,7 @@ import {
   isVoucherPathname,
   isVoucherUrl,
   optionsForOrder,
+  needsVoucher,
   orderStatusFor,
   paidMessage,
   paymentOptions,
@@ -72,10 +73,14 @@ test('el servidor busca la opción elegida de nuevo (una que ya no existe no val
   );
 });
 
-test('estado del pedido: con WhatsApp espera el mensaje; si paga, queda por confirmar', () => {
+test('estado del pedido: WhatsApp espera el mensaje; Yape y transferencia, el comprobante', () => {
   assert.equal(orderStatusFor('whatsapp'), 'pendiente_whatsapp');
-  assert.equal(orderStatusFor('yape'), 'pendiente');
-  assert.equal(orderStatusFor('transfer'), 'pendiente');
+  assert.equal(orderStatusFor('yape'), 'pendiente_comprobante');
+  assert.equal(orderStatusFor('transfer'), 'pendiente_comprobante');
+  // Contra entrega no tiene comprobante: queda por confirmar.
+  assert.equal(orderStatusFor('contraentrega'), 'pendiente');
+  assert.ok(needsVoucher('yape') && needsVoucher('transfer'));
+  assert.ok(!needsVoucher('contraentrega') && !needsVoucher('whatsapp'));
 });
 
 test('comprobante: solo archivos de ese pedido, en Vercel Blob', () => {

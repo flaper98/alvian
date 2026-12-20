@@ -34,9 +34,9 @@ export default async function PrivacidadPage() {
           </p>
           <h2>Qué datos usamos</h2>
           <p>
-            Tu nombre, tu celular, tu dirección o la agencia de envío, tu DNI cuando el envío es por
-            agencia, el comprobante de pago que subas, y los datos que nos compartas por WhatsApp
-            para coordinar el pago y la entrega.
+            Los datos de tu cuenta (nombre, correo, celular, DNI y tu contraseña, que se guarda
+            cifrada y nadie puede ver), tu dirección o la agencia de envío, el comprobante de pago que
+            subas, y los datos que nos compartas por WhatsApp para coordinar el pago y la entrega.
           </p>
           <h2>Para qué</h2>
           <p>
@@ -46,7 +46,8 @@ export default async function PrivacidadPage() {
           </p>
           <h2>Tus derechos</h2>
           <p>
-            Puedes pedir acceso, rectificación o eliminación de tus datos escribiéndonos por WhatsApp
+            Puedes ver y corregir tus datos en «Mi cuenta», y pedir acceso, rectificación o
+            eliminación de tus datos o de tu cuenta escribiéndonos por WhatsApp
             {business.email ? ` o a ${business.email}` : ''}.
           </p>
         </article>

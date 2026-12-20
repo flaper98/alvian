@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import CartButton from './_store/CartButton';
+import { IconUser } from './_store/icons';
 import BrandMark from './_store/BrandMark';
 import { buildWhatsAppLink } from '@/lib/whatsapp';
 import WhatsAppIcon from './WhatsAppIcon';
@@ -88,6 +89,9 @@ export default function SiteNav() {
             <WhatsAppIcon width={18} height={18} />
             <span>Asesoría</span>
           </a>
+          <Link href="/cuenta" className="cart-btn sf-account-btn" aria-label="Mi cuenta">
+            <IconUser size={22} />
+          </Link>
           <CartButton />
         </div>
       </div>
@@ -105,6 +109,11 @@ export default function SiteNav() {
               </Link>
             </li>
           ))}
+          <li>
+            <Link href="/cuenta" onClick={() => setOpen(false)}>
+              Mi cuenta
+            </Link>
+          </li>
         </ul>
         <a className="sf-btn sf-btn-wa" href={WA_HREF} target="_blank" rel="noopener noreferrer">
           <WhatsAppIcon width={18} height={18} /> Asesoría por WhatsApp
