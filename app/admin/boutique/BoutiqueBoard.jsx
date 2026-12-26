@@ -24,6 +24,13 @@ import {
   sedeProductCode,
 } from '@/lib/boutique.mjs';
 
+// Para buscar sin que importen tildes ni mayúsculas.
+const plain = (text) =>
+  String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
 const soles = (value) =>
   value == null
     ? '—'
@@ -247,11 +254,26 @@ function DeliverForm({ catalog, config, taxPercent, rounding }) {
     [catalog],
   );
   const [perfumeId, setPerfumeId] = useState('');
+  const [search, setSearch] = useState('');
   const [price, setPrice] = useState('');
   const [quantity, setQuantity] = useState('1');
   // La sede se queda elegida: así puedes dejar varios perfumes seguidos en la misma.
   const [sede, setSede] = useState('1');
   const perfume = available.find((item) => String(item.id) === perfumeId) || null;
+  // Buscador: filtra por nombre o código, sin importar tildes ni mayúsculas.
+  const shown = useMemo(() => {
+    const term = plain(search.trim());
+    if (!term) return available;
+    const list = available.filter((item) => plain(`${item.name} ${item.code || ''} ${sedeProductCode(item.code || '', config, sede)}`).includes(term));
+    // El perfume ya elegido no desaparece de la lista aunque no coincida.
+    return perfume && !list.includes(perfume) ? [perfume, ...list] : list;
+  }, [available, search, perfume, config, sede]);
+  const choose = (id) => {
+    setPerfumeId(id);
+    const next = available.find((item) => String(item.id) === id);
+    const value = next ? boutiquePrice(next.price, { markupPercent: config.markupPercent, rounding }) : null;
+    setPrice(value == null ? '' : String(value));
+  };
   const newCode = useMemo(() => nextBoutiqueCode(catalog.map((item) => item.code)), [catalog]);
   // Precio sugerido: tu precio web + el aumento de la boutique.
   const suggested = perfume ? boutiquePrice(perfume.price, { markupPercent: config.markupPercent, rounding }) : null;
@@ -260,6 +282,7 @@ function DeliverForm({ catalog, config, taxPercent, rounding }) {
   useEffect(() => {
     if (!state?.success) return;
     setPerfumeId('');
+    setSearch('');
     setPrice('');
     setQuantity('1');
   }, [state]);
@@ -280,19 +303,24 @@ function DeliverForm({ catalog, config, taxPercent, rounding }) {
         </label>
         <label>
           Perfume
-          <select
-            name="perfumeId"
-            required
-            value={perfumeId}
+          <input
+            type="search"
+            placeholder="Buscar… (ej: yara, khamrah, ALV010)"
+            aria-label="Buscar perfume"
+            value={search}
             onChange={(e) => {
-              setPerfumeId(e.target.value);
-              const next = available.find((item) => String(item.id) === e.target.value);
-              const value = next ? boutiquePrice(next.price, { markupPercent: config.markupPercent, rounding }) : null;
-              setPrice(value == null ? '' : String(value));
+              setSearch(e.target.value);
+              // Si solo queda uno, se elige solo.
+              const term = plain(e.target.value.trim());
+              const matches = term
+                ? available.filter((item) => plain(`${item.name} ${item.code || ''} ${sedeProductCode(item.code || '', config, sede)}`).includes(term))
+                : [];
+              if (matches.length === 1) choose(String(matches[0].id));
             }}
-          >
-            <option value="">Elige un perfume…</option>
-            {available.map((item) => (
+          />
+          <select name="perfumeId" required value={perfumeId} onChange={(e) => choose(e.target.value)}>
+            <option value="">{search.trim() ? `${shown.length} encontrado${shown.length === 1 ? '' : 's'}…` : 'Elige un perfume…'}</option>
+            {shown.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.code ? `${sedeProductCode(item.code, config, sede)} · ` : ''}
                 {item.name} ({item.stock} en stock)
